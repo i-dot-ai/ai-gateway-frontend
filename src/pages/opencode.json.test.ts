@@ -46,6 +46,14 @@ describe('opencode.json', () => {
 
 		expect(config.$schema).toBe('https://opencode.ai/config.json');
 		expect(config.update).toBe('disable');
+		expect(config.mcp).toEqual({
+			servers: {
+				iai: {
+					type: 'remote',
+					url: 'https://llm-gateway.i.ai.gov.uk/iai/mcp',
+				},
+			},
+		});
 		expect(config.providers.litellm.package).toBe('@opencode/ai/providers/openai-compatible');
 		expect(config.providers.litellm.settings.baseURL).toBe('https://llm-gateway.i.ai.gov.uk/v1');
 		expect(config.providers.litellm.body).toEqual({ drop_params: true });
