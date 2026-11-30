@@ -17,6 +17,9 @@ import type { LitellmModel } from "./litellm";
 /** The public gateway endpoint users' OpenCode installs talk to - the same URL hardcoded on the Cursor and Pi setup pages. */
 export const GATEWAY_BASE_URL = "https://llm-gateway.i.ai.gov.uk/v1";
 
+/** The gateway's MCP endpoint - carries no key because OpenCode authenticates to it over OAuth. */
+export const GATEWAY_MCP_URL = "https://llm-gateway.i.ai.gov.uk/iai/mcp";
+
 interface OpencodeModel {
 	name: string;
 	modalities: { input: string[]; output: string[] };
@@ -31,6 +34,14 @@ export interface OpencodeConfig {
 	$schema: string;
 	permissions: Array<{ action: string; resource: string; effect: string }>;
 	update: "disable";
+	mcp: {
+		servers: {
+			iai: {
+				type: "remote";
+				url: string;
+			};
+		};
+	};
 	providers: {
 		litellm: {
 			package: string;
@@ -100,6 +111,14 @@ export function buildOpencodeConfig(models: ReadonlyArray<LitellmModel>): Openco
 		permissions: [
 			{ action: "external_directory", resource: "*", effect: "ask" },
 		],
+		mcp: {
+			servers: {
+				iai: {
+					type: "remote",
+					url: GATEWAY_MCP_URL,
+				},
+			},
+		},
 		providers: {
 			litellm: {
 				package: "@opencode/ai/providers/openai-compatible",
