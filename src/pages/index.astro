@@ -33,6 +33,7 @@ import {
   bucketValues,
   formatDay,
   formatSpan,
+  formatSpend,
   formatTokens,
   granularityFor,
   listDates,
@@ -119,8 +120,8 @@ if (keys.length > 0) {
       aliasSet.has(c.key_alias),
     ),
   };
-  // summariseKeyActivity only emits dates in `activityDays`, so reusing the
-  // wider usage rows here still yields exactly the fixed 30-day window.
+  // summariseKeyActivity only counts dates in `activityDays`, so reusing the
+  // wider usage rows here still gives exactly the fixed 30-day window.
   const activitySource = activityResult ?? usageFetch;
   activityError = activitySource.error;
   activityRows = activitySource.costs;
@@ -259,6 +260,7 @@ function teamLabel(alias: string): string {
           <p class="govuk-body">
             These are the keys you have available. You can also create a new
             key.
+            {showActivity && " Activity and spend are for the last 30 days."}
           </p>
           <div class="app-table-wrap">
             <Table class="govuk-!-margin-bottom-0">
@@ -268,6 +270,7 @@ function teamLabel(alias: string): string {
                   <TableHeader>Team</TableHeader>
                   {showActivity && <TableHeader>Activity</TableHeader>}
                   {showActivity && <TableHeader>Last used</TableHeader>}
+                  {showActivity && <TableHeader numeric>Spend</TableHeader>}
                   <TableHeader>Expiry date</TableHeader>
                   <TableHeader>
                     <span class="govuk-visually-hidden">Actions</span>
@@ -299,6 +302,11 @@ function teamLabel(alias: string): string {
                       )}
                       {showActivity && (
                         <TableCell noWrap>{lastUsedLabel(activity)}</TableCell>
+                      )}
+                      {showActivity && (
+                        <TableCell numeric>
+                          {formatSpend(activity.spend)}
+                        </TableCell>
                       )}
                       <TableCell>
                         {expiryDays === null ? (

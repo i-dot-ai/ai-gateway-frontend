@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Called as a job by build.yml, which gates publishing on these tests.
+  workflow_call:
 
 jobs:
   test:

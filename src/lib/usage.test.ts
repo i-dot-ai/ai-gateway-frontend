@@ -351,13 +351,25 @@ describe("summariseKeyActivity", () => {
 		expect(summariseKeyActivity(costs, "mine", dates)).toEqual({
 			daily: [150, 0, 200],
 			lastActive: "2026-09-03",
+			spend: 0,
 		});
+	});
+
+	it("totals spend for the alias over the window only", () => {
+		const costs = [
+			cost({ key_alias: "mine", date: "2026-08-31", spend: 5 }),
+			cost({ key_alias: "mine", date: "2026-09-01", spend: 1.25 }),
+			cost({ key_alias: "mine", date: "2026-09-03", spend: 0.5 }),
+			cost({ key_alias: "theirs", date: "2026-09-02", spend: 9 }),
+		];
+		expect(summariseKeyActivity(costs, "mine", dates).spend).toBe(1.75);
 	});
 
 	it("reports null lastActive when the key is unused", () => {
 		expect(summariseKeyActivity([], "mine", dates)).toEqual({
 			daily: [0, 0, 0],
 			lastActive: null,
+			spend: 0,
 		});
 	});
 });

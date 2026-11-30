@@ -323,6 +323,8 @@ export interface KeyActivity {
 	daily: number[];
 	/** YYYY-MM-DD of the most recent day this key was used, or null if unused. */
 	lastActive: string | null;
+	/** Spend across the window, so it covers the same days as `daily`. */
+	spend: number;
 }
 
 /** Today as YYYY-MM-DD, in UTC. */
@@ -358,16 +360,19 @@ export function summariseKeyActivity(
 	alias: string,
 	dates: ReadonlyArray<string>,
 ): KeyActivity {
+	const window = new Set(dates);
 	const byDate = new Map<string, number>();
+	let spend = 0;
 	for (const cost of costs) {
-		if (cost.key_alias !== alias) continue;
+		if (cost.key_alias !== alias || !window.has(cost.date)) continue;
 		byDate.set(cost.date, (byDate.get(cost.date) ?? 0) + cost.total_tokens);
+		spend += cost.spend;
 	}
 	let lastActive: string | null = null;
 	for (const date of dates) {
 		if ((byDate.get(date) ?? 0) > 0) lastActive = date;
 	}
-	return { daily: dates.map((date) => byDate.get(date) ?? 0), lastActive };
+	return { daily: dates.map((date) => byDate.get(date) ?? 0), lastActive, spend };
 }
 
 /**
