@@ -4,6 +4,10 @@
 #   sha-<commit>  immutable; for pinning and rollbacks
 # There are no releases: the tag above is the whole publishing model.
 #
+# Tests run first and gate the build: a red suite publishes nothing. A
+# workflow_dispatch from any ref other than main skips every job, so only
+# main can move the mutable main tag.
+#
 # Same org EC2 runner, OIDC auth, EFS build cache and secrets
 # (AWS_GITHUBRUNNER_PAT, AWS_REGION, AWS_ACCOUNT_ID) the release workflow used.
 name: build
@@ -22,7 +26,16 @@ env:
   ECR_REPO_URL: ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ secrets.AWS_REGION }}.amazonaws.com/ai-gateway-frontend
 
 jobs:
+  # Tests gate the build. The main-only guard lives here because this is the
+  # first job in the graph: everything else needs it (transitively), so a run
+  # dispatched from a branch or tag skips the whole workflow before any
+  # runner starts.
+  test:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/test.yml
+
   set-vars:
+    needs: test
     runs-on: ubuntu-latest
     outputs:
       app-name: ${{ steps.export.outputs.app-name }}
@@ -125,7 +138,9 @@ jobs:
       - set-vars
       - start-runner
       - build-push
-    if: needs.start-runner.outputs.use-persisted == 0 && always()
+    # result == success excludes skipped runs (e.g. tests failed), where
+    # start-runner produced no outputs and no runner exists to stop.
+    if: needs.start-runner.result == 'success' && needs.start-runner.outputs.use-persisted == 0 && always()
     permissions: write-all
     uses: i-dot-ai/i-dot-ai-core-github-actions/.github/workflows/stop-runner.yml@main
     with:
