@@ -16,3 +16,4 @@ test-results/
 .DS_Store
 .idea
 *.code-workspace
+pnpm-lock.yaml
