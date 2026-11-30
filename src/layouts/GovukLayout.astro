@@ -12,7 +12,7 @@ export interface Props {
   serviceName?: string;
 }
 
-const { title, serviceName = "AI Gateway" } = Astro.props;
+const { title, serviceName = "Welcome to Jurassic PArk" } = Astro.props;
 // Set by middleware.ts once the caller passes authorisation; unset on the
 // public pages (e.g. /unauthorised) middleware.ts lets through unchecked.
 const userEmail = (await Astro.session?.get("user-email")) ?? null;
