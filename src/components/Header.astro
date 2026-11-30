@@ -1,4 +1,5 @@
 ---
+import { navState } from "../lib/nav";
 import {
   Header,
   ServiceNavigation,
@@ -55,7 +56,8 @@ const currentPath = Astro.url.pathname;
     {navItems.map((item) => (
       <ServiceNavigationItem
         href={item.href}
-        current={item.href === currentPath}
+        current={navState(item.href, currentPath) === "page"}
+        active={navState(item.href, currentPath) === "section"}
       >
         {item.text}
       </ServiceNavigationItem>
