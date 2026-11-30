@@ -51,9 +51,12 @@ export interface Props {
   breakdown: "model" | "team";
   /** Pass to show the Impact tab. */
   impactIndex?: ImpactIndex;
+  /** Whether this is the viewer's own usage: "You spent..." and key names. Defaults to a by-model breakdown. */
+  own?: boolean;
 }
 
-const { costs, providerCosts, timeframe, breakdown, impactIndex } = Astro.props;
+const { costs, providerCosts, timeframe, breakdown, impactIndex, own } =
+  Astro.props;
 const timeframeCaption = ` in the ${timeframeLabel(timeframe).toLowerCase()}`;
 
 const { startDate, endDate } = getDateRange(timeframe);
@@ -65,13 +68,14 @@ const plotSeries = bucketDailyUsage(
   granularity,
 );
 const keyUsage = summariseKeyRequests(costs);
-const personal = breakdown === "model";
+const byModel = breakdown === "model";
+const personal = own ?? byModel;
 
 // Shared x-axis for every usage plot: a short label per bucket. The kit's
 // default palette colours the stacked segments (busiest first, "Other" taking
 // whichever colour it lands on).
 const chartLabels = plotSeries.map((d) => formatDay(d.date));
-const groupOf = personal
+const groupOf = byModel
   ? (c: LitellmCost) => c.model_name
   : (c: LitellmCost) => c.team_name || "Personal keys";
 const datasets = (series: ModelSeries[]) =>
@@ -99,8 +103,8 @@ const groups: Group[] = summariseModelUsage(costs, groupOf).map((m) => ({
   ...m,
   label: m.model,
 }));
-const groupHeader = personal ? "Model" : "Team";
-const topHeading = personal ? "Top models" : "Top teams";
+const groupHeader = byModel ? "Model" : "Team";
+const topHeading = byModel ? "Top models" : "Top teams";
 
 interface TableSpec {
   heading: string;

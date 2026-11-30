@@ -13,7 +13,7 @@ const DEFAULT_KEY_DURATION = process.env.KEY_DURATION || '60d';
 const UNSELECTABLE_TEAMS = new Set(['platform', 'infra-playground', 'personal']);
 
 // Alias of the team personal (no-team) keys are scoped to.
-const PERSONAL_TEAM_ALIAS = 'personal';
+export const PERSONAL_TEAM_ALIAS = 'personal';
 
 // Applied at user level - LiteLLM tracks this as one bucket per user_id,
 // shared across all of a user's keys.
@@ -193,7 +193,7 @@ export async function getUserKeys(userId: string): Promise<LitellmUserKeysResult
 				expires: key.expires ?? undefined,
 				teamId: key.team_id ?? undefined,
 			})),
-			budget: parseUserBudget(body.user_info),
+			budget: parseBudget(body.user_info),
 		};
 	} catch (e) {
 		logger.error({ err: e, userId }, 'Unknown error contacting LiteLLM');
@@ -202,7 +202,8 @@ export async function getUserKeys(userId: string): Promise<LitellmUserKeysResult
 }
 
 /** Pulls the user-level budget/limits out of /user/info's user_info block, or undefined if absent. */
-function parseUserBudget(info: any): UserBudget | undefined {
+/** The budget block LiteLLM puts on a user or a team. */
+export function parseBudget(info: any): UserBudget | undefined {
 	if (!info || typeof info !== 'object') return undefined;
 	const num = (v: unknown): number | null => (typeof v === 'number' ? v : null);
 	return {
