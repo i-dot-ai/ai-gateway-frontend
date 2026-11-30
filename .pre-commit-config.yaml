@@ -13,7 +13,7 @@ repos:
     rev: v1.4.0
     hooks:
     -   id: detect-secrets
-        exclude: (package-lock.json|.env.example|.env.test|^.github/workflows/)
+        exclude: (package-lock.json|pnpm-lock.yaml|.env.example|.env.test|^.github/workflows/)
 
   - repo: local
     hooks:
