@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCost, formatDate, formatHost, formatMaker, formatPerMillion, formatTokenLimit, formatYesNo, hostingTagColour } from './format';
+import { formatCost, formatDate, formatHost, formatOptionalDate, formatMaker, formatPerMillion, formatTokenLimit, formatYesNo, hostingTagColour } from './format';
 
 describe('format', () => {
 	it('formats cost per million tokens, keeping small prices readable', () => {
@@ -34,5 +34,18 @@ describe('formatHost', () => {
 		expect(formatHost('https://platform.claude.com/docs/x')).toBe('platform.claude.com');
 		expect(formatHost('docs.anthropic.com/models')).toBe('docs.anthropic.com/models');
 		expect(formatHost('')).toBe('');
+	});
+});
+
+describe('formatOptionalDate', () => {
+	it('formats a timestamp like formatDate', () => {
+		expect(formatOptionalDate('2026-12-16T00:00:00Z')).toBe(formatDate('2026-12-16T00:00:00Z'));
+	});
+
+	it('is null for a missing or unparseable timestamp instead of throwing', () => {
+		expect(formatOptionalDate(null)).toBeNull();
+		expect(formatOptionalDate(undefined)).toBeNull();
+		expect(formatOptionalDate('')).toBeNull();
+		expect(formatOptionalDate('not a date')).toBeNull();
 	});
 });

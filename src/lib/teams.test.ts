@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserBudget } from './litellmKeys';
 import { budgetPeriodStart, budgetUsedPct, isAppKey, listedTeams, matchesKeyKind, rankByBudgetUsed, splitTeamKeys, usedTagColour, type TeamBudget } from './teams';
 
@@ -120,5 +120,117 @@ describe('budgetPeriodStart', () => {
 		expect(budgetPeriodStart('2026-12-16T00:00:00Z', null)).toBeNull();
 		expect(budgetPeriodStart('not a date', '30d')).toBeNull();
 		expect(budgetPeriodStart('2026-12-16T00:00:00Z', 'fortnightly')).toBeNull();
+	});
+});
+
+describe('LiteLLM team reads', () => {
+	const ORIGINAL_ENV = { ...process.env };
+	const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+	beforeEach(() => {
+		process.env.LITELLM_URL = 'https://litellm.example.com';
+		process.env.LITELLM_MASTER_KEY = 'test-key';
+		vi.resetModules();
+		vi.unstubAllGlobals();
+	});
+
+	afterEach(() => {
+		process.env = { ...ORIGINAL_ENV };
+		vi.unstubAllGlobals();
+	});
+
+	describe('getTeamBudgets', () => {
+		it('reads the team list with the admin key and maps each team, leaving out personal', async () => {
+			const fetchMock = vi.fn().mockResolvedValue(
+				json({
+					teams: [
+						{ team_id: 't-1', team_alias: 'alpha', spend: 250, max_budget: 1000, budget_duration: '30d', budget_reset_at: '2026-12-16T00:00:00Z', tpm_limit: 10, rpm_limit: 5 },
+						{ team_id: 't-2', team_alias: null, spend: 0, max_budget: null },
+						{ team_id: 't-3', team_alias: 'personal', spend: 900, max_budget: null },
+					],
+				}),
+			);
+			vi.stubGlobal('fetch', fetchMock);
+			const { getTeamBudgets } = await import('./teams');
+
+			const result = await getTeamBudgets();
+
+			const [url, init] = fetchMock.mock.calls[0];
+			expect(String(url)).toBe('https://litellm.example.com/v2/team/list?page_size=100');
+			expect(init.headers).toEqual({ Authorization: 'Bearer test-key' });
+			expect(result).toEqual({
+				teams: [
+					{ id: 't-1', name: 'alpha', budget: { spend: 250, maxBudget: 1000, resetAt: '2026-12-16T00:00:00Z', tpmLimit: 10, rpmLimit: 5 }, periodStart: '2026-11-16' },
+					{ id: 't-2', name: 't-2', budget: { spend: 0, maxBudget: null, resetAt: null, tpmLimit: null, rpmLimit: null }, periodStart: null },
+				],
+			});
+		});
+
+		it('returns an error, and no teams, when LiteLLM fails or sends no list', async () => {
+			vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(json({ detail: 'nope' }, 500)).mockResolvedValueOnce(json({ detail: 'odd' })));
+			const { getTeamBudgets } = await import('./teams');
+
+			expect(await getTeamBudgets()).toEqual({ teams: [], error: 'LiteLLM returned 500' });
+			expect(await getTeamBudgets()).toEqual({ teams: [], error: 'LiteLLM returned no team list' });
+		});
+
+		it('returns an error when LiteLLM is unreachable', async () => {
+			vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('connect ECONNREFUSED')));
+			const { getTeamBudgets } = await import('./teams');
+
+			const result = await getTeamBudgets();
+
+			expect(result.teams).toEqual([]);
+			expect(result.error).toBeDefined();
+		});
+	});
+
+	describe('getTeamInfo', () => {
+		it('reads one team by id and maps its budget and keys', async () => {
+			const fetchMock = vi.fn().mockResolvedValue(
+				json({
+					team_info: { team_id: 't-1', team_alias: 'alpha', spend: 120, max_budget: 1000, budget_duration: '30d', budget_reset_at: '2026-12-16T00:00:00Z' },
+					keys: [
+						{ key_alias: 'alpha/app/prod', spend: 100, max_budget: 500, budget_reset_at: '2026-12-16T00:00:00Z' },
+						{ key_alias: null, spend: 'n/a', max_budget: null, budget_reset_at: null },
+					],
+				}),
+			);
+			vi.stubGlobal('fetch', fetchMock);
+			const { getTeamInfo } = await import('./teams');
+
+			const result = await getTeamInfo('t-1');
+
+			expect(String(fetchMock.mock.calls[0][0])).toBe('https://litellm.example.com/team/info?team_id=t-1');
+			expect(result.error).toBeUndefined();
+			expect(result.team).toMatchObject({ id: 't-1', name: 'alpha', periodStart: '2026-11-16' });
+			expect(result.team!.budget).toMatchObject({ spend: 120, maxBudget: 1000 });
+			expect(result.keys).toEqual([
+				{ alias: 'alpha/app/prod', spend: 100, maxBudget: 500, resetAt: '2026-12-16T00:00:00Z' },
+				{ alias: 'unknown', spend: 0, maxBudget: null, resetAt: null },
+			]);
+		});
+
+		it('is not found for a 404 or the personal team, so neither page is shown', async () => {
+			vi.stubGlobal(
+				'fetch',
+				vi
+					.fn()
+					.mockResolvedValueOnce(json({ detail: 'Team not found' }, 404))
+					.mockResolvedValueOnce(json({ team_info: { team_id: 't-p', team_alias: 'personal' }, keys: [{ key_alias: 'personal/a@example.com/x' }] })),
+			);
+			const { getTeamInfo } = await import('./teams');
+
+			expect(await getTeamInfo('nope')).toEqual({ keys: [], notFound: true });
+			expect(await getTeamInfo('t-p')).toEqual({ keys: [], notFound: true });
+		});
+
+		it('is an error, not "not found", when LiteLLM fails or sends no team info', async () => {
+			vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(json({ detail: 'boom' }, 500)).mockResolvedValueOnce(json({ keys: [] })));
+			const { getTeamInfo } = await import('./teams');
+
+			expect(await getTeamInfo('t-1')).toEqual({ keys: [], error: 'LiteLLM returned 500' });
+			expect(await getTeamInfo('t-1')).toEqual({ keys: [], error: 'LiteLLM returned no team info' });
+		});
 	});
 });
