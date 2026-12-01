@@ -562,7 +562,13 @@ interface CostBlock {
 // early doesn't stop the query upstream; it only throws the result away.
 const PLATFORM_COSTS_REQUEST_TIMEOUT_MS = 60_000;
 
-async function fetchCostBlock(startDate: string, endDate: string, userId?: string): Promise<CostBlock> {
+/** Narrows a cost lookup to one user's keys or one team's keys. Empty means the whole platform. */
+interface CostScope {
+	userId?: string;
+	teamId?: string;
+}
+
+async function fetchCostBlock(startDate: string, endDate: string, scope: CostScope = {}): Promise<CostBlock> {
 	const { config, error: configError } = getLitellmConfig();
 	if (!config) {
 		return { costs: [], providerCosts: [], error: configError };
@@ -572,21 +578,28 @@ async function fetchCostBlock(startDate: string, endDate: string, userId?: strin
 	// server-side - the individual (home) view needs nothing more, and it turns
 	// a whole-platform scan (megabytes, every team's keys) into a small, fast
 	// query. Omitted for the platform-wide /trends overview, which needs it all.
+	// A team's page reads the team aggregation instead, which has the same shape.
+	const { userId, teamId } = scope;
+	const scoped = Boolean(userId || teamId);
 	const params: Record<string, string> = { start_date: startDate, end_date: endDate };
 	if (userId) {
 		params.user_id = userId;
 	}
-	const url = apiUrl(config, "/user/daily/activity/aggregated", params);
+	if (teamId) {
+		params.team_ids = teamId;
+	}
+	const path = teamId ? "/team/daily/activity/aggregated" : "/user/daily/activity/aggregated";
+	const url = apiUrl(config, path, params);
 
 	try {
 		const startedAt = Date.now();
 		const response = await fetch(url, {
 			headers: { Authorization: `Bearer ${config.apiKey}` },
-			signal: AbortSignal.timeout(userId ? REQUEST_TIMEOUT_MS : PLATFORM_COSTS_REQUEST_TIMEOUT_MS),
+			signal: AbortSignal.timeout(scoped ? REQUEST_TIMEOUT_MS : PLATFORM_COSTS_REQUEST_TIMEOUT_MS),
 		});
 
 		const body = await response.json().catch(() => null);
-		logger.info({ startDate, endDate, scoped: Boolean(userId), ms: Date.now() - startedAt }, 'Fetched costs week');
+		logger.info({ startDate, endDate, scoped, ms: Date.now() - startedAt }, 'Fetched costs week');
 
 		if (!response.ok || !body?.results) {
 			logger.error({ status: response.status }, `LiteLLM returned ${response.status}`);
@@ -665,20 +678,28 @@ function isSettledWeek(monday: string): boolean {
 	return shiftDate(monday, 6) < shiftDate(todayUtc(), -1);
 }
 
-/** Cache key for one week's costs: its Monday, and the user it's scoped to (if any). */
-function costWeekKey(monday: string, userId?: string): string {
-	return `${monday}|${userId ?? ""}`;
+/** Cache key for one week's costs: its Monday, and the user or team it's scoped to (if any). */
+// Ids are encoded so one containing "|" can't split into a different scope.
+function costWeekKey(monday: string, scope: CostScope = {}): string {
+	return [monday, scope.userId ?? "", scope.teamId ?? ""].map(encodeURIComponent).join("|");
 }
 
+function parseCostWeekKey(key: string): { monday: string; scope: CostScope } {
+	const [monday, userId, teamId] = key.split("|").map(decodeURIComponent);
+	return { monday, scope: { userId: userId || undefined, teamId: teamId || undefined } };
+}
+
+// A team's view is small like a user's, so it shares the user TTLs.
 const getCostWeekCached = cachedKeyedFetcher(
 	(key: string) => {
-		const [monday, userId] = key.split("|");
-		if (isSettledWeek(monday)) return userId ? SETTLED_USER_COSTS_CACHE_TTL_MS : Infinity;
-		return userId ? USER_COSTS_CACHE_TTL_MS : PLATFORM_COSTS_CACHE_TTL_MS;
+		const { monday, scope } = parseCostWeekKey(key);
+		const scoped = Boolean(scope.userId || scope.teamId);
+		if (isSettledWeek(monday)) return scoped ? SETTLED_USER_COSTS_CACHE_TTL_MS : Infinity;
+		return scoped ? USER_COSTS_CACHE_TTL_MS : PLATFORM_COSTS_CACHE_TTL_MS;
 	},
 	(key: string) => {
-		const [monday, userId] = key.split("|");
-		return fetchCostBlock(monday, shiftDate(monday, 6), userId || undefined);
+		const { monday, scope } = parseCostWeekKey(key);
+		return fetchCostBlock(monday, shiftDate(monday, 6), scope);
 	},
 );
 
@@ -725,6 +746,17 @@ async function mapWithConcurrency<T, R>(items: ReadonlyArray<T>, limit: number, 
  * the platform-wide /trends overview.
  */
 export async function getCosts(startDate: string, endDate: string, userId?: string): Promise<LitellmCostList> {
+	return getScopedCosts(startDate, endDate, { userId });
+}
+
+/** Daily cost/token activity for one team's keys over a date range. */
+export async function getTeamCosts(startDate: string, endDate: string, teamId: string): Promise<LitellmCostList> {
+	// Fail closed: an empty id would otherwise run the platform-wide scan.
+	if (!teamId) return { costs: [], providerCosts: [], error: "No team id" };
+	return getScopedCosts(startDate, endDate, { teamId });
+}
+
+async function getScopedCosts(startDate: string, endDate: string, scope: CostScope): Promise<LitellmCostList> {
 	// Independent of each other, so fetched in parallel - the teams and
 	// key-owner calls only actually hit the network when their own caches
 	// have expired.
@@ -733,7 +765,7 @@ export async function getCosts(startDate: string, endDate: string, userId?: stri
 	let stopped: string | undefined;
 	const fetchWeek = async (monday: string): Promise<CostBlock> => {
 		if (stopped) return { costs: [], providerCosts: [], error: stopped };
-		const block = await getCostWeekCached(costWeekKey(monday, userId));
+		const block = await getCostWeekCached(costWeekKey(monday, scope));
 		stopped ??= block.error;
 		return block;
 	};

@@ -4,7 +4,9 @@
 // resets, so the bar is a genuine "how close am I" over time. Laid out as a
 // short full-width panel: a row of labelled stats (spend, rate limits, renewal)
 // above a full-width meter. Rate limits show even without a budget cap.
+import { formatOptionalDate } from "../lib/format";
 import {
+  formatShare,
   formatSpend,
   formatRequests,
   formatTokens,
@@ -14,9 +16,11 @@ import type { UserBudget } from "../lib/litellmKeys";
 
 export interface Props {
   budget: UserBudget;
+  /** Whose budget it is, as in "78% of your budget used". */
+  owner?: string;
 }
 
-const { budget } = Astro.props;
+const { budget, owner = "your" } = Astro.props;
 
 const capped = budget.maxBudget !== null && budget.maxBudget > 0;
 const percent = capped
@@ -24,17 +28,7 @@ const percent = capped
   : null;
 const over = capped && budget.spend >= budget.maxBudget!;
 
-function resetLabel(iso: string | null): string | null {
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
-const reset = resetLabel(budget.resetAt);
+const reset = formatOptionalDate(budget.resetAt);
 
 // Per-minute caps, shown together as one stat; round caps read "5k", not "5.0k".
 const rateLimits: string[] = [];
@@ -85,7 +79,7 @@ if (budget.tpmLimit != null)
       <span
         class="app-meter"
         role="img"
-        aria-label={`${percent}% of budget used`}
+        aria-label={`${formatShare(budget.spend, budget.maxBudget!)} of budget used`}
       >
         <span
           class:list={["app-meter__fill", { "app-meter__fill--over": over }]}
@@ -93,7 +87,7 @@ if (budget.tpmLimit != null)
         />
       </span>
       <p class="govuk-body-s app-budget__muted govuk-!-margin-top-2 govuk-!-margin-bottom-0">
-        {percent}% of your budget used
+        {formatShare(budget.spend, budget.maxBudget!)} of {owner} budget used
       </p>
     </>
   )}

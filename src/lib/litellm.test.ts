@@ -697,6 +697,36 @@ describe('litellm', () => {
 			);
 		});
 
+		it('reads the team aggregation, scoped by team_ids, for a team', async () => {
+			const fetchMock = fetchMockFor(jsonResponse({ results: [] }));
+			vi.stubGlobal('fetch', fetchMock);
+			const { getCosts, getTeamCosts } = await import('./litellm');
+
+			await getTeamCosts('2024-05-27', '2024-06-02', 'team-1');
+			await getCosts('2024-05-27', '2024-06-02', 'team-1');
+
+			const calls = fetchMock.mock.calls.map(([url]) => String(url)).filter((url) => url.includes('/daily/activity'));
+			expect(calls).toEqual([
+				'https://litellm.example.com/team/daily/activity/aggregated?start_date=2024-05-27&end_date=2024-06-02&team_ids=team-1',
+				'https://litellm.example.com/user/daily/activity/aggregated?start_date=2024-05-27&end_date=2024-06-02&user_id=team-1',
+			]);
+		});
+
+		it('never runs a platform-wide scan for a team id that is empty or contains the key separator', async () => {
+			const fetchMock = fetchMockFor(jsonResponse({ results: [] }));
+			vi.stubGlobal('fetch', fetchMock);
+			const { getTeamCosts } = await import('./litellm');
+
+			const empty = await getTeamCosts('2024-05-27', '2024-06-02', '');
+			await getTeamCosts('2024-05-27', '2024-06-02', '||');
+
+			expect(empty.error).toBeDefined();
+			const calls = fetchMock.mock.calls.map(([url]) => String(url)).filter((url) => url.includes('/daily/activity'));
+			expect(calls).toEqual([
+				'https://litellm.example.com/team/daily/activity/aggregated?start_date=2024-05-27&end_date=2024-06-02&team_ids=%7C%7C',
+			]);
+		});
+
 		it('caches user-scoped and platform-wide lookups of the same range separately', async () => {
 			const fetchMock = fetchMockFor(jsonResponse({ results: [] }));
 			vi.stubGlobal('fetch', fetchMock);

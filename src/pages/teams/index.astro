@@ -1,0 +1,101 @@
+---
+import GovukLayout from "../../layouts/GovukLayout.astro";
+import {
+  ErrorMessage,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Tag,
+} from "@i-dot-ai-npm/component-library-solid";
+import {
+  budgetUsedPct,
+  getTeamBudgets,
+  rankByBudgetUsed,
+  usedTagColour,
+} from "../../lib/teams";
+import { formatOptionalDate } from "../../lib/format";
+import { formatShare, formatSpend } from "../../lib/usage";
+
+const { teams, error } = await getTeamBudgets();
+const rows = rankByBudgetUsed(teams).map((t) => {
+  const pct = budgetUsedPct(t.budget);
+  return {
+    ...t,
+    pct,
+    used:
+      pct === null ? null : formatShare(t.budget.spend, t.budget.maxBudget!),
+    tag: pct === null ? null : usedTagColour(pct),
+    resets: formatOptionalDate(t.budget.resetAt),
+  };
+});
+---
+
+<GovukLayout title="Teams">
+  <h1 class="govuk-heading-l">Teams</h1>
+  <p class="govuk-body">
+    A team's budget covers every key in the team, and resets at the end of each
+    budget period. Most teams are products. Teams closest to their budget are
+    listed first.
+  </p>
+
+  {error ? (
+    <ErrorMessage class="govuk-body" visuallyHiddenText="">
+      Teams can't be shown right now: {error}
+    </ErrorMessage>
+  ) : rows.length === 0 ? (
+    <p class="govuk-body">There are no teams yet.</p>
+  ) : (
+    <div class="app-table-scroll">
+      <Table class="govuk-!-margin-bottom-0">
+        <TableHead>
+          <TableRow>
+            <TableHeader>Team</TableHeader>
+            <TableHeader numeric>Spent</TableHeader>
+            <TableHeader numeric>Budget</TableHeader>
+            <TableHeader>Used</TableHeader>
+            <TableHeader>Resets</TableHeader>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {rows.map((t) => (
+            <TableRow>
+              <TableHeader scope="row">
+                <a
+                  class="govuk-link"
+                  href={`/teams/${encodeURIComponent(t.id)}`}
+                >
+                  {t.name}
+                </a>
+              </TableHeader>
+              <TableCell numeric>{formatSpend(t.budget.spend)}</TableCell>
+              <TableCell numeric>
+                {t.pct === null ? "None" : formatSpend(t.budget.maxBudget!)}
+              </TableCell>
+              <TableCell noWrap>
+                {t.used === null ? (
+                  "No budget"
+                ) : t.tag ? (
+                  <Tag colour={t.tag}>{t.used}</Tag>
+                ) : (
+                  t.used
+                )}
+              </TableCell>
+              <TableCell noWrap>{t.resets ?? "–"}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  )}
+</GovukLayout>
+
+<style>
+  /* Scrolls sideways on narrow screens rather than widening the page. The
+     team links inside keep it reachable by keyboard. */
+  .app-table-scroll {
+    overflow-x: auto;
+  }
+</style>

@@ -32,9 +32,15 @@ const KEYS = [
 	{ token: "sk-demo-proto", key_alias: "policy-team/demo@example.gov.uk/prototyping", expires: iso(40 * DAY), team_id: "t-policy" },
 ];
 
+// Teams with 30-day budgets. Spend is worked out from the usage fixture below
+// (see teamWithSpend), so the budget and the usage agree. policy-team runs close
+// to its budget, research has none, and personal holds the personal keys, which
+// the /teams pages leave out.
 const TEAMS = [
-	{ team_id: "t-policy", team_alias: "policy-team" },
-	{ team_id: "t-data", team_alias: "data-science" },
+	{ team_id: "t-policy", team_alias: "policy-team", max_budget: 200, budget_duration: "30d", budget_reset_at: iso(16 * DAY), tpm_limit: 10_000_000, rpm_limit: 5_000 },
+	{ team_id: "t-data", team_alias: "data-science", max_budget: 100, budget_duration: "30d", budget_reset_at: iso(9 * DAY), tpm_limit: 10_000_000, rpm_limit: 5_000 },
+	{ team_id: "t-research", team_alias: "research", max_budget: null, budget_duration: null, budget_reset_at: null, tpm_limit: null, rpm_limit: null },
+	{ team_id: "t-personal", team_alias: "personal", max_budget: null, budget_duration: null, budget_reset_at: null, tpm_limit: null, rpm_limit: null },
 ];
 
 // User-level budget bucket shared across the keys (matches the app's defaults).
@@ -142,13 +148,15 @@ MODEL_UPSTREAM_ID[TAVILY_GROUP] = "tavily";
 // window (activeFromDays), so the platform-wide trends page shows the active
 // user/key counts growing over time rather than sitting flat.
 const USAGE_PROFILE = [
-	{ token: "sk-demo-default", alias: KEYS[0].key_alias, team_id: "", models: { "claude-opus-4-6": 1, "claude-sonnet-4-6": 0.6 }, base: 220 },
-	{ token: "sk-demo-batch", alias: KEYS[1].key_alias, team_id: "", models: { "gpt-4o": 1 }, base: 40, sporadic: true },
+	{ token: "sk-demo-default", alias: KEYS[0].key_alias, team_id: "t-personal", models: { "claude-opus-4-6": 1, "claude-sonnet-4-6": 0.6 }, base: 220 },
+	{ token: "sk-demo-batch", alias: KEYS[1].key_alias, team_id: "t-personal", models: { "gpt-4o": 1 }, base: 40, sporadic: true },
 	{ token: "sk-demo-proto", alias: KEYS[2].key_alias, team_id: "t-policy", models: { "claude-sonnet-4-6": 1, "gpt-4o": 0.4, [TAVILY_GROUP]: 0.3 }, base: 90 },
-	{ token: "sk-bob", alias: "personal/bob@example.gov.uk/default", team_id: "", models: { "claude-sonnet-4-6": 1 }, base: 70 },
+	{ token: "sk-bob", alias: "personal/bob@example.gov.uk/default", team_id: "t-personal", models: { "claude-sonnet-4-6": 1 }, base: 70 },
 	{ token: "sk-carol", alias: "policy-team/carol@example.gov.uk/research", team_id: "t-policy", models: { "claude-opus-4-6": 1, "gpt-4o": 0.5 }, base: 130, activeFromDays: 60 },
 	{ token: "sk-dave", alias: "data-science/dave@example.gov.uk/pipeline", team_id: "t-data", models: { "gpt-4o": 1, [JEV_GROUP]: 0.6 }, base: 55, sporadic: true, activeFromDays: 35 },
-	{ token: "sk-erin", alias: "personal/erin@example.gov.uk/default", team_id: "", models: { "claude-sonnet-4-6": 1, "claude-opus-4-6": 0.3 }, base: 60, activeFromDays: 14 },
+	{ token: "sk-erin", alias: "personal/erin@example.gov.uk/default", team_id: "t-personal", models: { "claude-sonnet-4-6": 1, "claude-opus-4-6": 0.3 }, base: 60, activeFromDays: 14 },
+	// A product's own app key: team-only, no owner, with its own budget.
+	{ token: "sk-policy-app", alias: "policy-team/app/prod", team_id: "t-policy", models: { "claude-sonnet-4-6": 1 }, base: 50, max_budget: 150 },
 ];
 
 // Which user_id owns each key, so /key/list can back the token->user_id join
@@ -227,7 +235,7 @@ function metricsFor(date, entry, modelName, weight) {
 // keyed by underlying model id, results[].breakdown.model_groups[] keyed by alias,
 // and the parallel results[].breakdown.providers[].api_key_breakdown[] cut of
 // the same usage grouped by backend provider.
-function dailyActivity(startDate, endDate) {
+function dailyActivity(startDate, endDate, teamId) {
 	const results = [];
 	const day = new Date(`${startDate}T00:00:00Z`);
 	const end = new Date(`${endDate}T00:00:00Z`);
@@ -237,6 +245,7 @@ function dailyActivity(startDate, endDate) {
 		const model_groups = {};
 		const providers = {};
 		for (const entry of USAGE_PROFILE) {
+			if (teamId && entry.team_id !== teamId) continue;
 			for (const [modelName, weight] of Object.entries(entry.models)) {
 				const metrics = metricsFor(date, entry, modelName, weight);
 				if (!metrics) continue;
@@ -261,6 +270,33 @@ function dailyActivity(startDate, endDate) {
 		day.setUTCDate(day.getUTCDate() + 1);
 	}
 	return { results };
+}
+
+// Spend for one key across the team's current budget period: from the day the
+// period started (reset date minus 30 days) to today. A team with no budget
+// never resets, so it gets the last 30 days.
+function periodSpend(entry, resetAt) {
+	let spend = 0;
+	const day = new Date(resetAt ? Date.parse(resetAt) - 30 * DAY : Date.now() - 29 * DAY);
+	const today = ymd(new Date());
+	for (; ymd(day) <= today; day.setUTCDate(day.getUTCDate() + 1)) {
+		for (const [modelName, weight] of Object.entries(entry.models)) spend += metricsFor(ymd(day), entry, modelName, weight)?.spend ?? 0;
+	}
+	return Number(spend.toFixed(4));
+}
+
+// A team with its spend filled in, and its keys with theirs, as /team/info returns.
+function teamWithSpend(team) {
+	const keys = USAGE_PROFILE.filter((e) => e.team_id === team.team_id).map((e) => ({
+		key_alias: e.alias,
+		spend: periodSpend(e, team.budget_reset_at),
+		max_budget: e.max_budget ?? null,
+		// A key with its own budget resets with the team; the others never do.
+		budget_duration: e.max_budget ? team.budget_duration : null,
+		budget_reset_at: e.max_budget ? team.budget_reset_at : null,
+		user_id: KEY_OWNERS[e.token] ?? null,
+	}));
+	return { team: { ...team, spend: Number(keys.reduce((s, k) => s + k.spend, 0).toFixed(4)) }, keys };
 }
 
 // Synthetic per-model health-check history for the model status timeline.
@@ -341,7 +377,15 @@ const routes = {
 		return { history: all.slice(offset, offset + limit), total: all.length };
 	},
 	"GET /v2/model/info": () => ({ data: MODELS, current_page: 1, total_pages: 1 }),
-	"GET /v2/team/list": () => ({ teams: TEAMS }),
+	"GET /v2/team/list": () => ({ teams: TEAMS.map((t) => teamWithSpend(t).team) }),
+	"GET /team/info": (url) => {
+		const team = TEAMS.find((t) => t.team_id === url.searchParams.get("team_id"));
+		if (!team) return { __status: 404, detail: { error: "Team not found" } };
+		const { team: info, keys } = teamWithSpend(team);
+		return { team_id: team.team_id, team_info: info, keys };
+	},
+	"GET /team/daily/activity/aggregated": (url) =>
+		dailyActivity(url.searchParams.get("start_date"), url.searchParams.get("end_date"), url.searchParams.get("team_ids")),
 	"GET /user/list": () => ({ users: [{ user_id: USER_ID }] }),
 	"GET /user/info": () => ({ user_id: USER_ID, user_info: USER_INFO, keys: KEYS, teams: TEAMS }),
 	"GET /user/daily/activity/aggregated": (url) =>
@@ -405,8 +449,12 @@ createServer((req, res) => {
 		try {
 			let body;
 			try { body = raw ? JSON.parse(raw) : undefined; } catch { body = undefined; }
-			res.statusCode = 200;
-			res.end(JSON.stringify(handler(url, body)));
+			// A handler can set __status to answer with an error, as LiteLLM does.
+			const out = handler(url, body);
+			const status = out && !Array.isArray(out) ? out.__status : undefined;
+			if (status) delete out.__status;
+			res.statusCode = status ?? 200;
+			res.end(JSON.stringify(out));
 		} catch (e) {
 			res.statusCode = 500;
 			res.end(JSON.stringify({ error: String(e) }));

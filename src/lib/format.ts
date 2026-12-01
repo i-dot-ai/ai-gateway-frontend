@@ -54,6 +54,12 @@ export function formatDate(iso: string, withTime = false): string {
 	return withTime ? `${dateFmt.format(d)} at ${timeFmt.format(d)}` : dateFmt.format(d);
 }
 
+/** formatDate for a timestamp that may be missing or unparseable, which gives null. */
+export function formatOptionalDate(iso: string | null | undefined): string | null {
+	if (!iso || Number.isNaN(Date.parse(iso))) return null;
+	return formatDate(iso);
+}
+
 /** A URL's host for link text, e.g. "platform.claude.com"; the raw value if it is not a full URL. */
 export function formatHost(url: string): string {
 	try {

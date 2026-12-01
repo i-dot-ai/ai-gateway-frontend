@@ -1,0 +1,236 @@
+---
+import GovukLayout from "../../layouts/GovukLayout.astro";
+import BudgetMeter from "../../components/BudgetMeter.astro";
+import SubNav from "../../components/SubNav.astro";
+import TimeframeNav from "../../components/TimeframeNav.astro";
+import UsageTabs from "../../components/UsageTabs.astro";
+import {
+  BackLink,
+  ErrorMessage,
+  Tag,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@i-dot-ai-npm/component-library-solid";
+import {
+  getAllModels,
+  getTeamCosts,
+  type LitellmCostList,
+} from "../../lib/litellm";
+import { buildImpactIndex } from "../../lib/impact";
+import {
+  DEFAULT_TIMEFRAME,
+  getDateRange,
+  parseOption,
+  parseTimeframe,
+  timeframeLabel,
+} from "../../lib/costs";
+import {
+  KEY_KINDS,
+  getTeamInfo,
+  matchesKeyKind,
+  splitTeamKeys,
+  usedTagColour,
+} from "../../lib/teams";
+import { formatOptionalDate } from "../../lib/format";
+import { formatShare, formatSpend, todayUtc } from "../../lib/usage";
+
+const id = Astro.params.id ?? "";
+const timeframe = parseTimeframe(
+  Astro.url.searchParams.get("timeframe"),
+  DEFAULT_TIMEFRAME,
+);
+const { startDate, endDate } = getDateRange(timeframe);
+// Which keys the usage counts: product keys, people's keys, or both.
+const keyKind = parseOption(
+  Astro.url.searchParams.get("keys"),
+  KEY_KINDS,
+  "all",
+);
+
+// The team is looked up first, so an unknown or unlisted id never starts a
+// usage scan. The keys table covers the team's current budget period, so it
+// matches the budget above it; a team with no budget falls back to the default
+// window.
+const info = await getTeamInfo(id);
+if (info.notFound) Astro.response.status = 404;
+const team = info.team;
+const keyWindow = team?.periodStart
+  ? { startDate: team.periodStart, endDate: todayUtc() }
+  : getDateRange(DEFAULT_TIMEFRAME);
+const NO_COSTS: LitellmCostList = { costs: [], providerCosts: [] };
+const [usage, keyWindowUsage, modelList] = team
+  ? await Promise.all([
+      getTeamCosts(startDate, endDate, team.id),
+      getTeamCosts(keyWindow.startDate, keyWindow.endDate, team.id),
+      getAllModels(),
+    ])
+  : [NO_COSTS, NO_COSTS, { models: [], error: "No team" }];
+
+const { appKeys, people } = splitTeamKeys(info.keys, keyWindowUsage.costs);
+const teamResets = formatOptionalDate(team?.budget.resetAt);
+// A key on its own budget period says when it resets, if that isn't the team's day.
+const ownReset = (resetAt: string | null) => {
+  const date = formatOptionalDate(resetAt);
+  return date && date !== teamResets ? date : null;
+};
+const keyCosts = usage.costs.filter((c) =>
+  matchesKeyKind(c.key_alias, keyKind),
+);
+const keyProviderCosts = usage.providerCosts.filter((c) =>
+  matchesKeyKind(c.key_alias, keyKind),
+);
+const impactIndex =
+  modelList.error === undefined
+    ? buildImpactIndex(modelList.models)
+    : undefined;
+---
+
+<GovukLayout title={team ? `${team.name} team` : "Team"}>
+  <BackLink href="/teams">Back to teams</BackLink>
+
+  {info.notFound ? (
+    <>
+      <h1 class="govuk-heading-l">Team not found</h1>
+      <p class="govuk-body">
+        There is no team with this link.{" "}
+        <a class="govuk-link" href="/teams">
+          See all teams
+        </a>
+        .
+      </p>
+    </>
+  ) : !team ? (
+    <>
+      <h1 class="govuk-heading-l">Team</h1>
+      <ErrorMessage class="govuk-body" visuallyHiddenText="">
+        This team can't be shown right now: {info.error}
+      </ErrorMessage>
+    </>
+  ) : (
+    <>
+      <h1 class="govuk-heading-l">{team.name}</h1>
+
+      <h2 class="govuk-heading-m govuk-!-margin-bottom-4">Budget</h2>
+      <p class="govuk-body">
+        The team budget covers every key in the team. A key can also have its
+        own budget. A key stops working when it reaches either one.
+      </p>
+      <BudgetMeter budget={team.budget} owner="the team's" />
+
+      <h2 class="govuk-heading-m govuk-!-margin-top-8 govuk-!-margin-bottom-4">
+        Keys
+      </h2>
+      {appKeys.length === 0 && people.count === 0 ? (
+        <p class="govuk-body">This team has no keys yet.</p>
+      ) : keyWindowUsage.error ? (
+        <p class="govuk-body">Key spend is unavailable right now.</p>
+      ) : (
+        <>
+          <p class="govuk-body">
+            {team.periodStart
+              ? `Spend since ${formatOptionalDate(team.periodStart)}, when the team's current budget period started.`
+              : `This team has no budget period, so this is spend in the ${timeframeLabel(DEFAULT_TIMEFRAME).toLowerCase()}.`}{" "}
+            People's keys are shown as one total.
+          </p>
+          <Table class="govuk-!-margin-bottom-0">
+            <TableHead>
+              <TableRow>
+                <TableHeader>Key</TableHeader>
+                <TableHeader numeric>Spent</TableHeader>
+                <TableHeader numeric>Key budget</TableHeader>
+                <TableHeader>Used</TableHeader>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {appKeys.map((k) => {
+                const used =
+                  k.maxBudget && k.maxBudget > 0
+                    ? formatShare(k.spend, k.maxBudget)
+                    : null;
+                const tag =
+                  k.maxBudget && k.maxBudget > 0
+                    ? usedTagColour((k.spend / k.maxBudget) * 100)
+                    : null;
+                const resets = ownReset(k.resetAt);
+                return (
+                  <TableRow>
+                    <TableHeader scope="row">
+                      Product key: {k.name}
+                      {resets && (
+                        <span class="govuk-body-s app-muted govuk-!-display-block govuk-!-margin-bottom-0">
+                          Own budget resets {resets}
+                        </span>
+                      )}
+                    </TableHeader>
+                    <TableCell numeric>{formatSpend(k.spend)}</TableCell>
+                    <TableCell numeric>
+                      {k.maxBudget === null ? "None" : formatSpend(k.maxBudget)}
+                    </TableCell>
+                    <TableCell noWrap>
+                      {used === null ? (
+                        "–"
+                      ) : tag ? (
+                        <Tag colour={tag}>{used}</Tag>
+                      ) : (
+                        used
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+              {people.count > 0 && (
+                <TableRow>
+                  <TableHeader scope="row">
+                    People's keys ({people.count})
+                  </TableHeader>
+                  <TableCell numeric>{formatSpend(people.spend)}</TableCell>
+                  <TableCell numeric>–</TableCell>
+                  <TableCell>–</TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </>
+      )}
+
+      <h2
+        id="usage"
+        class="govuk-heading-m govuk-!-margin-top-8 govuk-!-margin-bottom-4"
+      >
+        Usage
+      </h2>
+      <TimeframeNav current={timeframe} anchor="usage" />
+      <SubNav
+        label="Keys counted"
+        param="keys"
+        options={KEY_KINDS}
+        current={keyKind}
+        anchor="usage"
+      />
+      {usage.error ? (
+        <p class="govuk-body">Usage is unavailable right now.</p>
+      ) : keyCosts.length === 0 ? (
+        <p class="govuk-body">No usage from these keys in this period.</p>
+      ) : (
+        <UsageTabs
+          costs={keyCosts}
+          providerCosts={keyProviderCosts}
+          timeframe={timeframe}
+          breakdown="model"
+          own={false}
+          impactIndex={impactIndex}
+        />
+      )}
+    </>
+  )}
+</GovukLayout>
+
+<style>
+  :global(.app-muted) {
+    color: var(--govuk-secondary-text-colour);
+  }
+</style>

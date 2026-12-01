@@ -1,0 +1,80 @@
+---
+/**
+ * A filter as a GOV.UK sub-navigation: a horizontal row of links where the
+ * current option is bold with a thick blue underline. Selecting one navigates
+ * with no JavaScript, keeping the page's other query params and jumping back
+ * to `anchor`.
+ */
+export interface Props {
+  /** Names the row for screen readers, e.g. "Usage time period". */
+  label: string;
+  /** The query param each option sets. */
+  param: string;
+  options: ReadonlyArray<{ value: string; label: string }>;
+  current: string;
+  /** Id of the section to scroll back to after navigating. */
+  anchor: string;
+}
+
+const { label, param, options, current, anchor } = Astro.props;
+
+function href(value: string): string {
+  const params = new URLSearchParams(Astro.url.searchParams);
+  params.set(param, value);
+  return `?${params}#${anchor}`;
+}
+---
+
+<nav class="app-subnav govuk-!-margin-bottom-4" aria-label={label}>
+  <ul class="app-subnav__list">
+    {options.map((o) => (
+      <li class="app-subnav__item">
+        {o.value === current ? (
+          <span
+            class="app-subnav__link app-subnav__link--current govuk-body-s govuk-!-margin-bottom-0"
+            aria-current="true"
+          >
+            {o.label}
+          </span>
+        ) : (
+          <a
+            class="app-subnav__link govuk-link govuk-link--no-visited-state govuk-body-s govuk-!-margin-bottom-0"
+            href={href(o.value)}
+          >
+            {o.label}
+          </a>
+        )}
+      </li>
+    ))}
+  </ul>
+</nav>
+
+<style>
+  .app-subnav__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 25px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .app-subnav__link {
+    display: inline-block;
+    /* A transparent border on every item reserves the current item's
+  		   underline space, so selecting an option never shifts the row. */
+    padding-bottom: 6px;
+    border-bottom: 4px solid transparent;
+    text-decoration: none;
+  }
+
+  a.app-subnav__link:hover {
+    text-decoration: underline;
+  }
+
+  .app-subnav__link--current {
+    color: var(--govuk-text-colour);
+    font-weight: 700;
+    border-bottom-color: var(--govuk-brand-colour);
+  }
+</style>
