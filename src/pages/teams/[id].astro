@@ -7,6 +7,7 @@ import UsageTabs from "../../components/UsageTabs.astro";
 import {
   BackLink,
   ErrorMessage,
+  Tag,
   Table,
   TableBody,
   TableCell,
@@ -32,8 +33,10 @@ import {
   getTeamInfo,
   matchesKeyKind,
   splitTeamKeys,
+  usedTagColour,
 } from "../../lib/teams";
-import { formatSpend } from "../../lib/usage";
+import { formatOptionalDate } from "../../lib/format";
+import { formatShare, formatSpend, todayUtc } from "../../lib/usage";
 
 const id = Astro.params.id ?? "";
 const timeframe = parseTimeframe(
@@ -49,12 +52,15 @@ const keyKind = parseOption(
 );
 
 // The team is looked up first, so an unknown or unlisted id never starts a
-// usage scan. The keys table always covers the default window, so with the
-// default timeframe both reads are the same cached weeks.
+// usage scan. The keys table covers the team's current budget period, so it
+// matches the budget above it; a team with no budget falls back to the default
+// window.
 const info = await getTeamInfo(id);
 if (info.notFound) Astro.response.status = 404;
 const team = info.team;
-const keyWindow = getDateRange(DEFAULT_TIMEFRAME);
+const keyWindow = team?.periodStart
+  ? { startDate: team.periodStart, endDate: todayUtc() }
+  : getDateRange(DEFAULT_TIMEFRAME);
 const NO_COSTS: LitellmCostList = { costs: [], providerCosts: [] };
 const [usage, keyWindowUsage, modelList] = team
   ? await Promise.all([
@@ -65,6 +71,12 @@ const [usage, keyWindowUsage, modelList] = team
   : [NO_COSTS, NO_COSTS, { models: [], error: "No team" }];
 
 const { appKeys, people } = splitTeamKeys(info.keys, keyWindowUsage.costs);
+const teamResets = formatOptionalDate(team?.budget.resetAt);
+// A key on its own budget period says when it resets, if that isn't the team's day.
+const ownReset = (resetAt: string | null) => {
+  const date = formatOptionalDate(resetAt);
+  return date && date !== teamResets ? date : null;
+};
 const keyCosts = usage.costs.filter((c) =>
   matchesKeyKind(c.key_alias, keyKind),
 );
@@ -119,7 +131,9 @@ const impactIndex =
       ) : (
         <>
           <p class="govuk-body">
-            Spend in the {timeframeLabel(DEFAULT_TIMEFRAME).toLowerCase()}.
+            {team.periodStart
+              ? `Spend since ${formatOptionalDate(team.periodStart)}, when the team's current budget period started.`
+              : `This team has no budget period, so this is spend in the ${timeframeLabel(DEFAULT_TIMEFRAME).toLowerCase()}.`}{" "}
             People's keys are shown as one total.
           </p>
           <Table class="govuk-!-margin-bottom-0">
@@ -128,18 +142,46 @@ const impactIndex =
                 <TableHeader>Key</TableHeader>
                 <TableHeader numeric>Spent</TableHeader>
                 <TableHeader numeric>Key budget</TableHeader>
+                <TableHeader>Used</TableHeader>
               </TableRow>
             </TableHead>
             <TableBody>
-              {appKeys.map((k) => (
-                <TableRow>
-                  <TableHeader scope="row">Product key: {k.name}</TableHeader>
-                  <TableCell numeric>{formatSpend(k.spend)}</TableCell>
-                  <TableCell numeric>
-                    {k.maxBudget === null ? "None" : formatSpend(k.maxBudget)}
-                  </TableCell>
-                </TableRow>
-              ))}
+              {appKeys.map((k) => {
+                const used =
+                  k.maxBudget && k.maxBudget > 0
+                    ? formatShare(k.spend, k.maxBudget)
+                    : null;
+                const tag =
+                  k.maxBudget && k.maxBudget > 0
+                    ? usedTagColour((k.spend / k.maxBudget) * 100)
+                    : null;
+                const resets = ownReset(k.resetAt);
+                return (
+                  <TableRow>
+                    <TableHeader scope="row">
+                      Product key: {k.name}
+                      {resets && (
+                        <span class="govuk-body-s app-muted govuk-!-display-block govuk-!-margin-bottom-0">
+                          Own budget resets {resets}
+                        </span>
+                      )}
+                    </TableHeader>
+                    <TableCell numeric>{formatSpend(k.spend)}</TableCell>
+                    <TableCell numeric>
+                      {k.maxBudget === null ? "None" : formatSpend(k.maxBudget)}
+                    </TableCell>
+                    <TableCell noWrap>
+                      {used === null ? (
+                        "–"
+                      ) : tag ? (
+                        <Tag colour={tag}>{used}</Tag>
+                      ) : (
+                        used
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
               {people.count > 0 && (
                 <TableRow>
                   <TableHeader scope="row">
@@ -147,6 +189,7 @@ const impactIndex =
                   </TableHeader>
                   <TableCell numeric>{formatSpend(people.spend)}</TableCell>
                   <TableCell numeric>–</TableCell>
+                  <TableCell>–</TableCell>
                 </TableRow>
               )}
             </TableBody>
@@ -185,3 +228,9 @@ const impactIndex =
     </>
   )}
 </GovukLayout>
+
+<style>
+  :global(.app-muted) {
+    color: var(--govuk-secondary-text-colour);
+  }
+</style>

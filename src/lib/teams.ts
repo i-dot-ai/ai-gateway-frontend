@@ -11,13 +11,40 @@ export interface TeamBudget {
 	id: string;
 	name: string;
 	budget: UserBudget;
+	/** First day (YYYY-MM-DD, UTC) of the current budget period, or null when the team has none. */
+	periodStart: string | null;
 }
 
 export interface TeamKey {
 	alias: string;
+	/** LiteLLM's counter: spend in the key's own budget period, or ever when it has none. */
 	spend: number;
 	/** The key's own cap, or null if only the team budget applies. */
 	maxBudget: number | null;
+	/** When the key's own budget period resets, or null when it has none. */
+	resetAt: string | null;
+}
+
+// LiteLLM's budget_duration: a number and unit (s, m, h, d, w or mo), or a word.
+const DURATION_WORDS: Record<string, string> = { daily: "1d", weekly: "7d", monthly: "30d" };
+const UNIT_SECONDS: Record<string, number> = { "": 1, s: 1, m: 60, h: 3600, d: 86400, w: 604800 };
+
+/**
+ * The first day of the budget period that ends at `resetAt`, as YYYY-MM-DD in
+ * UTC. Null when either value is missing or can't be read, so callers never
+ * show a period they can't name.
+ */
+export function budgetPeriodStart(resetAt: string | null | undefined, duration: string | null | undefined): string | null {
+	if (!resetAt || !duration) return null;
+	const end = new Date(resetAt);
+	if (Number.isNaN(end.getTime())) return null;
+	const match = /^(\d+)(mo|[smhdw]?)$/.exec(DURATION_WORDS[duration.trim().toLowerCase()] ?? duration.trim());
+	if (!match) return null;
+	const value = Number(match[1]);
+	const start = new Date(end);
+	if (match[2] === "mo") start.setUTCMonth(start.getUTCMonth() - value);
+	else start.setTime(end.getTime() - value * UNIT_SECONDS[match[2]] * 1000);
+	return start.toISOString().slice(0, 10);
 }
 
 /** Share of the budget spent this period, 0-100+, or null when the team has no cap. */
@@ -71,15 +98,19 @@ export function matchesKeyKind(alias: string | null | undefined, kind: KeyKind):
 
 /**
  * App keys listed one by one, people's keys rolled into a count and a total so
- * no one's email (part of their key alias) is shown to other people. Spend comes
- * from `costs`, not the key's own counter: people's keys never reset theirs, so
- * it would mix periods. A key with usage but no longer on the team still counts.
+ * no one's email (part of their key alias) is shown to other people.
+ *
+ * A key with its own budget period shows LiteLLM's counter for that period,
+ * which is what its budget is checked against. Every other figure comes from
+ * `costs`, which the caller limits to the team's budget period: people's keys
+ * mostly have no period, so their counters never reset and would mix periods.
+ * A product key with usage that is no longer on the team still counts.
  */
 export function splitTeamKeys(
 	keys: ReadonlyArray<TeamKey>,
 	costs: ReadonlyArray<{ key_alias: string | null; spend: number }>,
 ): {
-	appKeys: Array<{ name: string; spend: number; maxBudget: number | null }>;
+	appKeys: Array<{ name: string; spend: number; maxBudget: number | null; resetAt: string | null }>;
 	people: { count: number; spend: number };
 } {
 	const spendByAlias = new Map<string, number>();
@@ -88,15 +119,29 @@ export function splitTeamKeys(
 		if (isAppKey(c.key_alias)) spendByAlias.set(c.key_alias!, (spendByAlias.get(c.key_alias!) ?? 0) + c.spend);
 		else peopleSpend += c.spend;
 	}
-	const budgets = new Map(keys.filter((k) => isAppKey(k.alias)).map((k) => [k.alias, k.maxBudget]));
-	const appKeys = [...new Set([...budgets.keys(), ...spendByAlias.keys()])]
-		.map((alias) => ({ name: keyName(alias), spend: spendByAlias.get(alias) ?? 0, maxBudget: budgets.get(alias) ?? null }))
+	const appKeyInfo = new Map(keys.filter((k) => isAppKey(k.alias)).map((k) => [k.alias, k]));
+	const appKeys = [...new Set([...appKeyInfo.keys(), ...spendByAlias.keys()])]
+		.map((alias) => {
+			const key = appKeyInfo.get(alias);
+			const ownPeriod = key?.resetAt ? key : undefined;
+			return {
+				name: keyName(alias),
+				spend: ownPeriod ? ownPeriod.spend : (spendByAlias.get(alias) ?? 0),
+				maxBudget: key?.maxBudget ?? null,
+				resetAt: ownPeriod?.resetAt ?? null,
+			};
+		})
 		.sort((a, b) => b.spend - a.spend || a.name.localeCompare(b.name));
 	return { appKeys, people: { count: keys.filter((k) => !isAppKey(k.alias)).length, spend: peopleSpend } };
 }
 
 function toTeamBudget(t: any): TeamBudget {
-	return { id: t.team_id, name: t.team_alias || t.team_id, budget: parseBudget(t) ?? NO_BUDGET };
+	return {
+		id: t.team_id,
+		name: t.team_alias || t.team_id,
+		budget: parseBudget(t) ?? NO_BUDGET,
+		periodStart: budgetPeriodStart(t.budget_reset_at, t.budget_duration),
+	};
 }
 
 async function getJson(path: string, params: Record<string, string>): Promise<{ body?: any; status?: number; error?: string }> {
@@ -151,6 +196,7 @@ export async function getTeamInfo(teamId: string): Promise<TeamInfoResult> {
 		alias: k.key_alias ?? 'unknown',
 		spend: typeof k.spend === 'number' ? k.spend : 0,
 		maxBudget: typeof k.max_budget === 'number' ? k.max_budget : null,
+		resetAt: typeof k.budget_reset_at === 'string' ? k.budget_reset_at : null,
 	}));
 	return { team, keys };
 }
