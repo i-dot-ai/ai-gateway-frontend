@@ -291,6 +291,9 @@ function teamWithSpend(team) {
 		key_alias: e.alias,
 		spend: periodSpend(e, team.budget_reset_at),
 		max_budget: e.max_budget ?? null,
+		// A key with its own budget resets with the team; the others never do.
+		budget_duration: e.max_budget ? team.budget_duration : null,
+		budget_reset_at: e.max_budget ? team.budget_reset_at : null,
 		user_id: KEY_OWNERS[e.token] ?? null,
 	}));
 	return { team: { ...team, spend: Number(keys.reduce((s, k) => s + k.spend, 0).toFixed(4)) }, keys };
