@@ -36,16 +36,6 @@ import { InsetText } from "@i-dot-ai-npm/component-library-solid";
         set up the server in Claude Code
       </a>
     </li>
-    <li>
-      <a href="#claude-desktop" class="govuk-link">
-        set up the server in Claude Desktop
-      </a>
-    </li>
-    <li>
-      <a href="#pi" class="govuk-link">
-        set up the server in Pi
-      </a>
-    </li>
   </ul>
 
   <InsetText>
@@ -78,14 +68,18 @@ import { InsetText } from "@i-dot-ai-npm/component-library-solid";
       <CopyableCode code="mv ~/Downloads/opencode.json ~/.config/opencode/opencode.json" />
     </li>
     <li>
-      To check it's connected, in Terminal, run:
-      <CopyableCode code="opencode mcp list" />
+      To start OpenCode, run:
+      <CopyableCode code="opencode" />
+    </li>
+    <li>
+      To see your MCP servers, run:
+      <CopyableCode code="/mcp" />
+    </li>
+    <li>
+      You should see <code class="app-code">iai</code> in the list. If it needs
+      authenticating, select it and follow the link to log in.
     </li>
   </ol>
-
-  <p class="govuk-body">
-    You should see <code class="app-code">iai</code> in the list of servers.
-  </p>
 
   <h2 class="govuk-heading-l" id="claude-code">
     Set up the server in Claude Code
@@ -115,85 +109,16 @@ import { InsetText } from "@i-dot-ai-npm/component-library-solid";
       </p>
     </li>
     <li>
-      To check it's connected, run:
-      <CopyableCode code="claude mcp list" />
-    </li>
-  </ol>
-
-  <h2 class="govuk-heading-l" id="claude-desktop">
-    Set up the server in Claude Desktop
-  </h2>
-
-  <InsetText>
-    If you have already added the i.AI MCP server in Claude Code, restart Claude
-    Desktop to get access there automatically.
-  </InsetText>
-
-  <ol class="govuk-list govuk-list--number">
-    <li>
-      To open your Claude Desktop configuration file, in Terminal, run:
-      <CopyableCode
-        code={`code "~/Library/Application Support/Claude/claude_desktop_config.json"`}
-      />
+      To start Claude Code, run:
+      <CopyableCode code="claude" />
     </li>
     <li>
-      Add the i.AI MCP server inside the{" "}
-      <code class="app-code">"mcpServers"</code> block:
-      <CopyableCode
-        code={`{
-  "mcpServers": {
-    "iai": {
-      "type": "http",
-      "url": "https://llm-gateway.i.ai.gov.uk/iai/mcp",
-      "headers": {
-        "x-litellm-api-key": "Bearer <your-ai-gateway-key>"
-      }
-    }
-  }
-}`}
-      />
-      <p class="govuk-body">
-        where{" "}
-        <code class="app-code app-code--variable">
-          &lt;your-ai-gateway-key&gt;
-        </code>{" "}
-        is your AI Gateway key.
-      </p>
-    </li>
-    <li>Save the file.</li>
-    <li>Quit Claude Desktop, then open it again.</li>
-  </ol>
-
-  <h2 class="govuk-heading-l" id="pi">
-    Set up the server in Pi
-  </h2>
-
-  <p class="govuk-body">
-    Before you start, make sure you have{" "}
-    <a class="govuk-link" href="/tooling/pi">
-      set up Pi with AI Gateway
-    </a>
-    .
-  </p>
-
-  <ol class="govuk-list govuk-list--number">
-    <li>
-      To add the i.AI MCP server, in Terminal, run:
-      <CopyableCode
-        code={`pi mcp add iai --url https://llm-gateway.i.ai.gov.uk/iai/mcp \\
-  --header 'x-litellm-api-key=Bearer <your-ai-gateway-key>'`}
-      />
-      <p class="govuk-body">
-        where{" "}
-        <code class="app-code app-code--variable">
-          &lt;your-ai-gateway-key&gt;
-        </code>{" "}
-        is your AI Gateway key.
-      </p>
+      To see your MCP servers, run:
+      <CopyableCode code="/mcp" />
     </li>
     <li>
-      To check it's connected, run:
-      <CopyableCode code="pi mcp list" />
+      You should see <code class="app-code">iai</code> in the list. If it needs
+      authenticating, select it and follow the link to log in.
     </li>
   </ol>
 </ToolingLayout>
