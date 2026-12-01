@@ -1,0 +1,65 @@
+---
+import ToolingLayout from "../../layouts/ToolingLayout.astro";
+import CopyableCode from "../../components/CopyableCode.astro";
+import { InsetText } from "@i-dot-ai-npm/component-library-solid";
+---
+
+<ToolingLayout
+  title="Update your configuration file"
+  currentPath="/tooling/update-config"
+>
+  <h1 class="govuk-heading-xl">Update your configuration file</h1>
+
+  <p class="govuk-body">
+    We update the OpenCode configuration file regularly with the latest models.
+    Downloading a new config file replaces your existing one, so you need to
+    copy across any custom settings you've added, such as MCP servers.
+  </p>
+
+  <InsetText>
+    These steps work for most setups. If you run into issues you can't resolve,
+    ask for Gateway Community Support using the /asks command in Slack.
+  </InsetText>
+
+  <ol class="govuk-list govuk-list--number">
+    <li>
+      <a class="govuk-link" href="/opencode.json" download>
+        Download the configuration file
+      </a>{" "}
+      for OpenCode version 2.x.
+    </li>
+    <li>
+      To open the downloaded file, in Terminal, run:
+      <CopyableCode code="code ~/Downloads/opencode.json" />
+    </li>
+    <li>
+      To open your current config file in a new window, run:
+      <CopyableCode code="code ~/.config/opencode/opencode.json" />
+    </li>
+    <li>
+      In your current config file, find the <code class="app-code">"mcp"</code>{" "}
+      section and copy your server definitions, for example:
+      <CopyableCode
+        code={`"context7": { ... },
+"slack": { ... }`}
+      />
+    </li>
+    <li>
+      In the downloaded file, find the <code class="app-code">"mcp"</code>{" "}
+      section and paste your server definitions inside the{" "}
+      <code class="app-code">"servers"</code> object:
+      <CopyableCode
+        code={`"mcp": {
+  "servers": {
+    // paste your servers here
+  }
+}`}
+      />
+    </li>
+    <li>Save the downloaded file.</li>
+    <li>
+      To replace your old configuration file with the new one, run:
+      <CopyableCode code="mv ~/Downloads/opencode.json ~/.config/opencode/opencode.json" />
+    </li>
+  </ol>
+</ToolingLayout>
