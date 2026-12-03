@@ -82,10 +82,10 @@ export const GET: APIRoute = async ({ url }) => {
 	// CSV headers
 	const headers = [
 		'Month',
+		'User ID',
 		'Model',
 		'Model provider',
 		'Product or team',
-		'User ID',
 		'Request count',
 		'Input tokens',
 		'Output tokens',
@@ -147,10 +147,10 @@ export const GET: APIRoute = async ({ url }) => {
 		})
 		.map(row => [
 			row.month,
+			row.user_id,
 			row.model,
 			row.provider,
 			row.team,
-			row.user_id,
 			row.request_count,
 			row.input_tokens,
 			row.output_tokens,
