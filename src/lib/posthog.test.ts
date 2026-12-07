@@ -64,38 +64,6 @@ describe('posthog', () => {
 			expect(payload.distinctId).not.toContain('Alice');
 			expect(payload.distinctId).toMatch(/^[a-f0-9]{32}$/);
 		});
-
-		it('captures page_feedback_form with optional free-text fields when provided', async () => {
-			const { captureFeedbackForm } = await import('./posthog');
-
-			captureFeedbackForm('bob@example.com', 'no', '/keys', 'the speed', 'more docs', 'bob@follow.up');
-
-			expect(captureMock).toHaveBeenCalledTimes(1);
-			expect(captureMock.mock.calls[0][0]).toEqual({
-				distinctId: expectedDistinctId('bob@example.com'),
-				event: 'page_feedback_form',
-				properties: {
-					response: 'no',
-					page_path: '/keys',
-					email_domain: 'example.com',
-					liked: 'the speed',
-					improve: 'more docs',
-					contact_email: 'bob@follow.up',
-				},
-			});
-		});
-
-		it('omits optional fields and reports "not specified" when the form has no response', async () => {
-			const { captureFeedbackForm } = await import('./posthog');
-
-			captureFeedbackForm('bob@example.com', '', '/keys');
-
-			const properties = captureMock.mock.calls[0][0].properties;
-			expect(properties.response).toBe('not specified');
-			expect(properties).not.toHaveProperty('liked');
-			expect(properties).not.toHaveProperty('improve');
-			expect(properties).not.toHaveProperty('contact_email');
-		});
 	});
 
 	describe('when not configured', () => {
@@ -111,9 +79,9 @@ describe('posthog', () => {
 
 		it('treats the terraform "placeholder" key as unconfigured', async () => {
 			process.env.POSTHOG_API_KEY = 'placeholder'; // pragma: allowlist secret
-			const { captureFeedbackForm } = await import('./posthog');
+			const { captureFeedback } = await import('./posthog');
 
-			captureFeedbackForm('bob@example.com', 'no', '/keys');
+			captureFeedback('bob@example.com', 'no', '/keys');
 
 			expect(PostHogMock).not.toHaveBeenCalled();
 			expect(captureMock).not.toHaveBeenCalled();

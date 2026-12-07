@@ -50,32 +50,6 @@ export function captureFeedback(
   });
 }
 
-export function captureFeedbackForm(
-  email: string,
-  response: 'yes' | 'no' | '',
-  pagePath: string,
-  liked?: string,
-  improve?: string,
-  contactEmail?: string
-): void {
-  if (!client) {
-    return;
-  }
-
-  client.capture({
-    distinctId: pseudonymise(email),
-    event: 'page_feedback_form',
-    properties: {
-      response: response || 'not specified',
-      page_path: pagePath,
-      email_domain: emailDomain(email),
-      ...(liked && { liked }),
-      ...(improve && { improve }),
-      ...(contactEmail && { contact_email: contactEmail }),
-    },
-  });
-}
-
 /**
  * A /models search: what was asked, how it was routed and what came back,
  * so we can see whether the feature is used and whether answers land.
