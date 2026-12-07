@@ -1,6 +1,6 @@
 ---
 import ToolingLayout from "../../layouts/ToolingLayout.astro";
-import { WarningText } from "@i-dot-ai-npm/component-library-solid";
+import { InsetText, WarningText } from "@i-dot-ai-npm/component-library-solid";
 ---
 
 <ToolingLayout
@@ -157,10 +157,7 @@ import { WarningText } from "@i-dot-ai-npm/component-library-solid";
         create a team key
       </a>
     </li>
-    <li>
-      available with a provider key (ask for Gateway Community Support using the
-      /asks command in Slack for a unique provider key)
-    </li>
+    <li>available with a unique provider key (ask in #platform for support)</li>
     <li>
       not available, ask for Gateway Community Support using the /asks command
       in Slack for a new provider and model, explaining why you need to use it -
@@ -177,9 +174,13 @@ import { WarningText } from "@i-dot-ai-npm/component-library-solid";
 
   <p class="govuk-body">
     If someone outside i.AI needs a key for a short time (like a hackathon for 2
-    days), ask for Gateway Community Support using the /asks command in Slack
-    for a temporary key.
+    days), make them a new personal key using your account.
   </p>
+
+  <InsetText>
+    You are responsible for deleting temporary keys as soon as they are not
+    needed, at most 7 days after the event.
+  </InsetText>
 
   <h4 class="govuk-heading-s">Key rotation</h4>
 
