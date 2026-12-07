@@ -3,11 +3,10 @@
  * Page feedback component - "Is this page useful?"
  *
  * Behaviour:
- * - Yes: "Thank you for your feedback. Please answer this quick survey so we understand what meets your needs."
- * - No: "Thank you for your feedback. Please answer this quick survey to help us improve the AI Gateway site."
+ * - Yes: "Thank you for your feedback. Please share this in the #ai-model-gateway channel, so we understand what meets your needs."
+ * - No: "Thank you for your feedback. Please report your problem to Gateway support using the /asks command in #ai-model-gateway. This helps us to improve your AI Gateway site."
  *
  * Both Yes and No clicks are tracked in PostHog via the /api/feedback endpoint.
- * The form links pass the response so we can correlate form submissions with the initial click.
  */
 ---
 
@@ -26,7 +25,7 @@
       </button>
     </div>
 
-    <!-- Yes state: Thank you + survey link -->
+    <!-- Yes state: Thank you + Slack channel -->
     <div
       class="app-feedback__response app-feedback__response--hidden"
       id="feedback-yes"
@@ -35,21 +34,20 @@
         Thank you for your feedback.
       </p>
       <p class="app-feedback__text">
-        Please{" "}
+        Please share this in the{" "}
         <a
           class="govuk-link"
-          id="feedback-yes-link"
-          href="/feedback"
+          href="https://i-dot-ai.slack.com/archives/C0BBA4LFY92"
           target="_blank"
           rel="noopener noreferrer"
         >
-          answer this quick survey (opens in a new tab)
-        </a>{" "}
-        so we understand what meets your needs.
+          #ai-model-gateway channel (opens in a new tab)
+        </a>
+        , so we understand what meets your needs.
       </p>
     </div>
 
-    <!-- No state: Thank you + survey link -->
+    <!-- No state: Thank you + Slack support -->
     <div
       class="app-feedback__response app-feedback__response--hidden"
       id="feedback-no"
@@ -58,17 +56,16 @@
         Thank you for your feedback.
       </p>
       <p class="app-feedback__text">
-        Please{" "}
+        Please report your problem to Gateway support using the /asks command in{" "}
         <a
           class="govuk-link"
-          id="feedback-no-link"
-          href="/feedback"
+          href="https://i-dot-ai.slack.com/archives/C0BBA4LFY92"
           target="_blank"
           rel="noopener noreferrer"
         >
-          answer this quick survey (opens in a new tab)
-        </a>{" "}
-        to help us improve the AI Gateway site.
+          #ai-model-gateway (opens in a new tab)
+        </a>
+        . This helps us to improve your AI Gateway site.
       </p>
     </div>
   </div>
@@ -82,22 +79,9 @@
     const prompt = document.getElementById("feedback-prompt");
     const yesResponse = document.getElementById("feedback-yes");
     const noResponse = document.getElementById("feedback-no");
-    const yesLink = document.getElementById(
-      "feedback-yes-link",
-    ) as HTMLAnchorElement;
-    const noLink = document.getElementById(
-      "feedback-no-link",
-    ) as HTMLAnchorElement;
     const buttons = component.querySelectorAll(".app-feedback__button");
 
     const currentPageUrl = window.location.pathname + window.location.search;
-
-    function buildFormUrl(response: "yes" | "no"): string {
-      const params = new URLSearchParams();
-      params.set("url", currentPageUrl);
-      params.set("response", response);
-      return `/feedback?${params.toString()}`;
-    }
 
     function trackFeedback(response: "yes" | "no"): void {
       fetch("/api/feedback", {
@@ -110,10 +94,6 @@
         }),
       }).catch(() => {});
     }
-
-    // Set up the form links with the current page URL
-    if (yesLink) yesLink.href = buildFormUrl("yes");
-    if (noLink) noLink.href = buildFormUrl("no");
 
     buttons.forEach((button) => {
       button.addEventListener("click", (e) => {
