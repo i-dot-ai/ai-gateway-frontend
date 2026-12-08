@@ -11,46 +11,51 @@ import { InsetText } from "@i-dot-ai-npm/component-library-solid";
   <h1 class="govuk-heading-xl">Set up and use skills</h1>
 
   <p class="govuk-body">
-    Before you start, make sure you have{" "}
-    <a href="/tooling/opencode" class="govuk-link">
-      set up OpenCode with AI Gateway
-    </a>
-    .
-  </p>
-
-  <p class="govuk-body">
     Skills are reusable prompt instructions that an AI tool can use
-    automatically when needed. They help you write shorter prompts because the
+    automatically when needed. They help you write shorter prompts, because the
     AI only loads the skill when it's relevant.
   </p>
 
   <p class="govuk-body">
-    For example, instead of typing a long prompt every time you want to
-    summarise meeting notes, you can save the instructions as a skill and just
-    type "summarise these minutes".
+    Write a skill when you have a way of working, piece of knowledge, or review
+    that the AI should reuse, and that it would not do as well without being
+    told. Find out{" "}
+    <a href="/tooling/write-an-effective-skill" class="govuk-link">
+      how to write a good skill
+    </a>
+    .
   </p>
 
-  <p class="govuk-body">You can:</p>
+  <InsetText>
+    The quickest way to write a skill is the{" "}
+    <a
+      href="https://github.com/i-dot-ai/skills-and-projects/blob/main/skills/write-a-skill/SKILL.md"
+      class="govuk-link"
+    >
+      write-a-skill skill
+    </a>
+    , which walks an assistant through the steps below.
+  </InsetText>
+
+  <p class="govuk-body">
+    You can add skills to repos in the i.AI GitHub or you can also add them to
+    your own machine, for example:
+  </p>
 
   <ul class="govuk-list govuk-list--bullet">
     <li>
       <a href="#create-project-skill" class="govuk-link">
-        set up a project-specific skill
+        set up a project-specific skill for your own computer
       </a>{" "}
       (so it's only available for a project)
     </li>
     <li>
       <a href="#create-global-skill" class="govuk-link">
-        set up a global skill
+        set up a global skill for your own computer
       </a>{" "}
       (so it's available for all instances of OpenCode)
     </li>
   </ul>
-
-  <InsetText>
-    OpenCode loads skills automatically based on your request. Use clear names
-    and descriptions when you make your skills, so it chooses the right one.
-  </InsetText>
 
   <h2 class="govuk-heading-l" id="create-project-skill">
     Create a project-specific skill
@@ -92,6 +97,8 @@ import { InsetText } from "@i-dot-ai-npm/component-library-solid";
         code={`---
 name: <skill-name>
 description: <DESCRIPTION>
+version: 0.1
+last_reviewed: <YYYY-MM-DD>
 ---
 
 <INSTRUCTIONS>`}
@@ -113,9 +120,23 @@ description: <DESCRIPTION>
           the user pastes notes or a transcript and asks for a summary."
         </li>
         <li>
+          set <code class="app-code app-code--variable">version</code> to{" "}
+          <code class="app-code">0.1</code> for a new skill, and raise it each
+          time you change the skill
+        </li>
+        <li>
+          set <code class="app-code app-code--variable">last_reviewed</code> to
+          today's date, as{" "}
+          <code class="app-code app-code--variable">YYYY-MM-DD</code>
+        </li>
+        <li>
           replace{" "}
           <code class="app-code app-code--variable">&lt;INSTRUCTIONS&gt;</code>{" "}
-          with your prompt instructions
+          with your prompt instructions (see{" "}
+          <a href="/tooling/write-an-effective-skill" class="govuk-link">
+            how to write a good skill
+          </a>
+          )
         </li>
       </ul>
     </li>
@@ -143,6 +164,8 @@ description: <DESCRIPTION>
     code={`---
 name: style-review
 description: Checks pasted content against GOV.UK style and returns a table of issues and suggested changes. Use for a formal style check or 2i review.
+version: 0.1
+last_reviewed: 2026-12-07
 ---
 
 Output a markdown table with these columns:
@@ -207,6 +230,8 @@ Only add rows where there's an actual change needed.`}
         code={`---
 name: <skill-name>
 description: <DESCRIPTION>
+version: 0.1
+last_reviewed: <YYYY-MM-DD>
 ---
 
 <INSTRUCTIONS>`}
@@ -228,9 +253,23 @@ description: <DESCRIPTION>
           the user pastes notes or a transcript and asks for a summary."
         </li>
         <li>
+          set <code class="app-code app-code--variable">version</code> to{" "}
+          <code class="app-code">0.1</code> for a new skill, and raise it each
+          time you change the skill
+        </li>
+        <li>
+          set <code class="app-code app-code--variable">last_reviewed</code> to
+          today's date, as{" "}
+          <code class="app-code app-code--variable">YYYY-MM-DD</code>
+        </li>
+        <li>
           replace{" "}
           <code class="app-code app-code--variable">&lt;INSTRUCTIONS&gt;</code>{" "}
-          with your prompt instructions
+          with your prompt instructions (see{" "}
+          <a href="/tooling/write-an-effective-skill" class="govuk-link">
+            how to write a good skill
+          </a>
+          )
         </li>
       </ul>
     </li>

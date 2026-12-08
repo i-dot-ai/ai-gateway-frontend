@@ -1,0 +1,206 @@
+---
+import ToolingLayout from "../../layouts/ToolingLayout.astro";
+import { InsetText } from "@i-dot-ai-npm/component-library-solid";
+---
+
+<ToolingLayout
+  title="Write an effective skill"
+  currentPath="/tooling/write-an-effective-skill"
+>
+  <h1 class="govuk-heading-xl">Write an effective skill</h1>
+
+  <p class="govuk-body">
+    Skills are reusable prompt instructions that an AI tool can use
+    automatically when needed. They help you write shorter prompts, because the
+    AI only loads the skill when it's relevant.
+  </p>
+
+  <p class="govuk-body">
+    For example, instead of typing a long prompt every time you want to
+    summarise meeting notes, you can save the instructions as a skill and just
+    type "summarise these minutes".
+  </p>
+
+  <p class="govuk-body">
+    Write a skill when you have a way of working, piece of knowledge, or review
+    that an assistant should reuse.
+  </p>
+
+  <InsetText>
+    The quickest way to write a skill is the{" "}
+    <a
+      href="https://github.com/i-dot-ai/skills-and-projects/blob/main/skills/write-a-skill/SKILL.md"
+      class="govuk-link"
+    >
+      write-a-skill skill
+    </a>
+    . You can also use{" "}
+    <a
+      href="https://github.com/i-dot-ai/skills-and-projects/blob/main/SKILL.template.md"
+      class="govuk-link"
+    >
+      this skill template
+    </a>
+    .
+  </InsetText>
+
+  <p class="govuk-body">
+    You can add skills to repos in the I.AI Github repos, where they will be
+    available for everyone, for example:
+  </p>
+
+  <ul class="govuk-list govuk-list--bullet">
+    <li>
+      <a
+        href="https://github.com/i-dot-ai/platform-ai-skills"
+        class="govuk-link"
+      >
+        i-dot-ai/platform-ai-skills
+      </a>
+    </li>
+    <li>
+      <a
+        href="https://github.com/i-dot-ai/skills-and-projects"
+        class="govuk-link"
+      >
+        i-dot-ai/skills-and-projects
+      </a>
+    </li>
+    <li>
+      <a href="https://github.com/i-dot-ai/config" class="govuk-link">
+        i-dot-ai/config
+      </a>
+    </li>
+  </ul>
+
+  <p class="govuk-body">
+    You can also{" "}
+    <a href="/tooling/add-and-use-skills" class="govuk-link">
+      add skills for your own computer
+    </a>{" "}
+    in OpenCode.
+  </p>
+
+  <h2 class="govuk-heading-l" id="format-your-skill">
+    Format your skill the right way
+  </h2>
+
+  <p class="govuk-body">
+    You need to format your skill so it can be read correctly by AI. This
+    approach follows the{" "}
+    <a href="https://agentskills.io/specification" class="govuk-link">
+      open format specification
+    </a>
+    , so the same skills work across different assistants (Claude, OpenCode and
+    Cursor). The structure (frontmatter) should be:
+  </p>
+
+  <ul class="govuk-list govuk-list--bullet">
+    <li>
+      <code class="app-code app-code--variable">description</code>: say what the
+      skill does and when to use it, in words the user may use to search for it,
+      for example 'review pasted content against the GOV.UK style guide'
+    </li>
+    <li>
+      <code class="app-code app-code--variable">name</code>: in lowercase, with
+      hyphens connecting words
+    </li>
+    <li>
+      <code class="app-code app-code--variable">version</code>: a two-part{" "}
+      <code class="app-code app-code--variable">MAJOR.MINOR</code> number, for
+      example, 1.0
+    </li>
+    <li>
+      <code class="app-code app-code--variable">last_reviewed</code>: the date
+      an owner last checked the skill, as{" "}
+      <code class="app-code app-code--variable">YYYY-MM-DD</code>
+    </li>
+    <li>
+      <code class="app-code app-code--variable">review_period</code>: how often
+      to review the skill, as a whole number of months (defaults to 3)
+    </li>
+    <li>
+      <code class="app-code app-code--variable">body</code>: the description of
+      what the skill does
+    </li>
+  </ul>
+
+  <h3 class="govuk-heading-m">Write the description first</h3>
+
+  <p class="govuk-body">
+    The AI reads the description of every skill to decide which one fits a
+    request, so you need to make it clear and distinctive. The description says
+    specifically when to use the skill, for example:
+  </p>
+
+  <ul class="govuk-list govuk-list--bullet">
+    <li>what the skill does, in the user's words</li>
+    <li>what situation should 'trigger' the skill</li>
+    <li>
+      if there is a similar situation which should not trigger the skill (for
+      example, 'do not use if...')
+    </li>
+  </ul>
+
+  <p class="govuk-body">
+    <strong>Bad example</strong>: Helps you work with the i.AI Design Kit.
+  </p>
+
+  <p class="govuk-body">
+    <strong>Good example</strong>: Find the right i.AI Design Kit component,
+    pattern or style and build with it. Use when building any user interface at
+    i.AI, or asking which component to use for a form, input, button, date of
+    birth, address, file upload, radios, checkboxes, table or similar, and for
+    accessibility or GOV.UK-based styling questions. Fetches the latest design
+    kit guidance so the answer is current.
+  </p>
+
+  <h3 class="govuk-heading-m">Keep the body short and specific</h3>
+
+  <p class="govuk-body">
+    The body is the guidance the AI follows once the skill loads. Keep it short,
+    because the AI reads all of it every time the skill is used.
+  </p>
+
+  <ul class="govuk-list govuk-list--bullet">
+    <li>
+      lead with what the AI gets wrong by default. A concrete fact ("X is
+      actually Y") helps more than general advice
+    </li>
+    <li>put the most important instructions first</li>
+    <li>give one clear way to do something, not a list of options</li>
+    <li>give instructions for edge cases and when they apply</li>
+    <li>
+      be consistent with how you refer to things (for example, say 'the review'
+      not 'check', 'review' and 'consider')
+    </li>
+    <li>
+      be specific enough for the AI to check (for example, 'keep it under 500
+      lines', not 'keep it short')
+    </li>
+  </ul>
+
+  <p class="govuk-body">
+    If the body gets long, use a 'references' folder for important documents,
+    such as a template. Refer to this in the body of the skill, for example,{" "}
+    <code class="app-code">
+      skills/&lt;your-skill-name&gt;/SKILL.md/references/presentation.ppx
+    </code>
+    . Make this folder in the same one you have your skill in.
+  </p>
+
+  <h2 class="govuk-heading-l" id="check-it-works">
+    Check it works
+  </h2>
+
+  <p class="govuk-body">
+    Before you submit a skill, copy and paste it into a new chat and see if it
+    does what you expect. For example, does it give you the answers it should,
+    and can it read any references you gave it?
+  </p>
+
+  <p class="govuk-body">
+    Once your skill is published, try using it like a normal user would, to see
+    if it triggers when you expect it to.
+  </p>
+</ToolingLayout>
