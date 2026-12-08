@@ -42,7 +42,9 @@ export function budgetPeriodStart(resetAt: string | null | undefined, duration: 
 	if (!match) return null;
 	const value = Number(match[1]);
 	const start = new Date(end);
-	if (match[2] === "mo") start.setUTCMonth(start.getUTCMonth() - value);
+	// LiteLLM resets a 30d budget on the 1st of each month, so its period is a calendar month.
+	const months = match[2] === "mo" ? value : match[2] === "d" && value === 30 ? 1 : 0;
+	if (months) start.setUTCMonth(start.getUTCMonth() - months);
 	else start.setTime(end.getTime() - value * UNIT_SECONDS[match[2]] * 1000);
 	return start.toISOString().slice(0, 10);
 }

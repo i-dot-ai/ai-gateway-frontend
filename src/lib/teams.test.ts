@@ -115,6 +115,12 @@ describe('budgetPeriodStart', () => {
 		expect(budgetPeriodStart('2026-12-16T12:00:00Z', '24h')).toBe('2026-12-15');
 	});
 
+	it('treats 30d as a calendar month, as LiteLLM resets it on the 1st', () => {
+		expect(budgetPeriodStart('2026-03-01T00:00:00Z', '30d')).toBe('2026-02-01');
+		expect(budgetPeriodStart('2027-01-01T00:00:00Z', '30d')).toBe('2026-12-01');
+		expect(budgetPeriodStart('2026-03-01T00:00:00Z', '29d')).toBe('2026-01-31');
+	});
+
 	it('is null when the reset or duration is missing or unreadable', () => {
 		expect(budgetPeriodStart(null, '30d')).toBeNull();
 		expect(budgetPeriodStart('2026-12-16T00:00:00Z', null)).toBeNull();
