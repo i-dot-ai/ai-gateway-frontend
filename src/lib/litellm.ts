@@ -7,6 +7,7 @@
  */
 import { logger } from './logging';
 import { PASS_THROUGH_MODELS } from './passThroughModels';
+import { PERCENTILE_WINDOW_DAYS, spendPercentiles, type SpendPercentiles } from './spendBand';
 import { shiftDate, todayUtc } from './usage';
 
 export { logger };
@@ -803,6 +804,28 @@ async function getScopedCosts(startDate: string, endDate: string, scope: CostSco
 	// Flag a failed key-owner join (not via `error`, since the costs are sound)
 	// so the page shows the users count as unavailable rather than a bogus 0.
 	return { costs, providerCosts, usersUnavailable: keyUsersResult.error !== undefined };
+}
+
+// The percentiles only need to be roughly right, so a day-old figure is fine.
+const SPEND_PERCENTILES_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+// A cold platform-wide scan is slow; the page shouldn't wait on it. The scan
+// carries on in the background and fills the cache for later views.
+const SPEND_PERCENTILES_DEADLINE_MS = 3000;
+
+const fetchSpendPercentilesCached = cachedFetcher(SPEND_PERCENTILES_CACHE_TTL_MS, async (): Promise<{ percentiles?: SpendPercentiles; error?: string }> => {
+	const endDate = todayUtc();
+	const result = await getCosts(shiftDate(endDate, -(PERCENTILE_WINDOW_DAYS - 1)), endDate);
+	// Without the key-owner join there are no users to rank, so don't cache that.
+	if (result.error === undefined && result.usersUnavailable) {
+		return { error: "Key owners unavailable" };
+	}
+	return { percentiles: result.error === undefined ? spendPercentiles(result.costs) : undefined, error: result.error };
+});
+
+/** The 25th and 75th percentiles of per-user spend, or undefined if unavailable or not ready in time. */
+export async function getSpendPercentiles(): Promise<SpendPercentiles | undefined> {
+	const result = await withDeadline<{ percentiles?: SpendPercentiles; error?: string }>(fetchSpendPercentilesCached(), SPEND_PERCENTILES_DEADLINE_MS, () => ({ error: "timeout" }));
+	return result.percentiles;
 }
 
 /**
