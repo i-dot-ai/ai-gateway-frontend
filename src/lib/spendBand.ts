@@ -5,6 +5,7 @@
  * calls, matching costs.ts / usage.ts.
  */
 import type { LitellmCost } from "./litellm";
+import { PERSONAL_TEAM_ALIAS } from "./litellmKeys";
 import { isHealthCheckCost } from "./trends";
 
 /** The 25th and 75th percentiles of per-user spend over `PERCENTILE_WINDOW_DAYS`. */
@@ -21,11 +22,8 @@ export const PERCENTILE_WINDOW_DAYS = 30;
 /** Fewer active users than this and the percentiles say little (and say too much about individuals). */
 export const MIN_USERS = 10;
 
-// Alias of the team personal keys are scoped to (see litellmKeys.ts).
-const PERSONAL_TEAM_NAME = "personal";
-
 function isPersonalKey(cost: LitellmCost): boolean {
-	return cost.team_id === "" || cost.team_name === PERSONAL_TEAM_NAME;
+	return cost.team_id === "" || cost.team_name === PERSONAL_TEAM_ALIAS;
 }
 
 /** Linear interpolation between closest ranks, as Postgres' PERCENTILE_CONT. `sorted` must be ascending and non-empty. */
