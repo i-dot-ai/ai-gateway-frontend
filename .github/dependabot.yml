@@ -11,3 +11,9 @@ updates:
       # @astrojs/check only supports typescript ^5 || ^6; drop once it supports 7
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
+      # @i-dot-ai-npm/component-library-solid uses `attr:` syntax removed in Solid 2;
+      # drop once it supports Solid 2
+      - dependency-name: "solid-js"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@astrojs/solid-js"
+        update-types: ["version-update:semver-major"]
