@@ -1,10 +1,15 @@
 ---
 import "@fontsource/inter/400.css";
 import "@fontsource/inter/700.css";
-import "../styles/idotai.scss";
+import iaiStylesUrl from "../styles/idotai.scss?url";
+import govukStylesUrl from "../styles/govuk.scss?url";
 import Header from "../components/Header.astro";
 import Feedback from "../components/Feedback.astro";
-import { SkipLink, Footer } from "@i-dot-ai-npm/component-library-solid";
+import {
+  SkipLink,
+  Footer,
+  GovukFooter,
+} from "@i-dot-ai-npm/component-library-solid";
 import { checkLitellmHealth } from "../lib/litellm";
 
 export interface Props {
@@ -27,6 +32,11 @@ const litellmHealth = await checkLitellmHealth();
 const posthogKey = process.env.PUBLIC_POSTHOG_KEY ?? "";
 const posthogHost =
   process.env.PUBLIC_POSTHOG_HOST || "https://eu.i.posthog.com";
+
+// Both stylesheets are built; this picks one per request so the switch is a
+// runtime env var. Anything but "false" keeps the i.AI design system.
+const isGovukBrand = process.env.IAI_DESIGN_SYSTEM === "false";
+const stylesUrl = isGovukBrand ? govukStylesUrl : iaiStylesUrl;
 ---
 
 <html lang="en" class="govuk-template">
@@ -37,6 +47,7 @@ const posthogHost =
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
+    <link rel="stylesheet" href={stylesUrl} />
     <meta name="theme-color" content="#2b2b2b" />
     <link rel="icon" sizes="48x48" href="/assets/images/favicon.ico" />
     <link
@@ -95,7 +106,7 @@ const posthogHost =
 
     <Feedback />
 
-    <Footer />
+    {isGovukBrand ? <GovukFooter /> : <Footer />}
 
     <script>
       import { initAll } from "govuk-frontend";

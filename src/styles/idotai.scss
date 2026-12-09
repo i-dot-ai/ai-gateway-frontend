@@ -8,15 +8,21 @@
 //
 // Assets (fonts/images) are served from /assets, copied from
 // node_modules/govuk-frontend/dist/govuk/assets into public/assets.
+//
+// $iai-enabled: false drops the i.AI layer for plain GOV.UK Frontend. That
+// build is govuk.scss, served when IAI_DESIGN_SYSTEM=false (GovukLayout.astro).
+$iai-enabled: true !default;
+
+@use "sass:meta";
 @use "@i-dot-ai-npm/component-library-frontend/settings" as iai;
 @use "govuk-frontend/dist/govuk/index" as * with (
 	$govuk-assets-path: "/assets/",
-	$govuk-font-family: iai.$iai-font-family,
-	$govuk-functional-colours: iai.$iai-functional-colours
+	$govuk-font-family: if(sass($iai-enabled): iai.$iai-font-family; else: null),
+	$govuk-functional-colours: if(sass($iai-enabled): iai.$iai-functional-colours; else: null)
 );
 
 // i.AI override layer — must come after govuk-frontend's base styles.
-@use "@i-dot-ai-npm/component-library-frontend/css";
+@include meta.load-css("@i-dot-ai-npm/component-library-frontend/css");
 
 // =============================================================================
 // Application-specific styles (not part of the Design Kit)

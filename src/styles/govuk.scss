@@ -1,0 +1,5 @@
+// Plain GOV.UK Frontend build of idotai.scss, without the i.AI design system
+// layer. GovukLayout.astro serves this instead when IAI_DESIGN_SYSTEM=false.
+@use "idotai" with (
+	$iai-enabled: false
+);
