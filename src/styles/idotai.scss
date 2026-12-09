@@ -22,9 +22,7 @@ $iai-enabled: true !default;
 );
 
 // i.AI override layer — must come after govuk-frontend's base styles.
-@if $iai-enabled {
-	@include meta.load-css("@i-dot-ai-npm/component-library-frontend/css");
-}
+@include meta.load-css("@i-dot-ai-npm/component-library-frontend/css");
 
 // =============================================================================
 // Application-specific styles (not part of the Design Kit)
