@@ -5,7 +5,11 @@ import iaiStylesUrl from "../styles/idotai.scss?url";
 import govukStylesUrl from "../styles/govuk.scss?url";
 import Header from "../components/Header.astro";
 import Feedback from "../components/Feedback.astro";
-import { SkipLink, Footer, GovukFooter } from "@i-dot-ai-npm/component-library-solid";
+import {
+  SkipLink,
+  Footer,
+  GovukFooter,
+} from "@i-dot-ai-npm/component-library-solid";
 import { checkLitellmHealth } from "../lib/litellm";
 
 export interface Props {
@@ -31,7 +35,7 @@ const posthogHost =
 
 // Both stylesheets are built; this picks one per request so the switch is a
 // runtime env var. Anything but "false" keeps the i.AI design system.
-const isGovukBrand = process.env.IAI_DESIGN_SYSTEM === "false"
+const isGovukBrand = process.env.IAI_DESIGN_SYSTEM === "false";
 const stylesUrl = isGovukBrand ? govukStylesUrl : iaiStylesUrl;
 ---
 
@@ -103,7 +107,6 @@ const stylesUrl = isGovukBrand ? govukStylesUrl : iaiStylesUrl;
     <Feedback />
 
     {isGovukBrand ? <GovukFooter /> : <Footer />}
-
 
     <script>
       import { initAll } from "govuk-frontend";
