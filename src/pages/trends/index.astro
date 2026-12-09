@@ -3,21 +3,12 @@ import StatTile from "../../components/StatTile.astro";
 import TrendsChart from "../../components/TrendsChart.astro";
 import GovukLayout from "../../layouts/GovukLayout.astro";
 import {
-  Button,
-  Details,
-  DetailsSummary,
-  DetailsText,
-  ErrorMessage,
   ErrorSummary,
   ErrorSummaryBody,
   ErrorSummaryItem,
   ErrorSummaryList,
   ErrorSummaryTitle,
-  FormGroup,
-  Hint,
-  Label,
 } from "@i-dot-ai-npm/component-library-solid";
-import Input from "../../components/Input.astro";
 import { getAllModels, getCosts } from "../../lib/litellm";
 import { TIMEFRAMES, parseOption, type Timeframe } from "../../lib/costs";
 import {
@@ -33,7 +24,6 @@ import {
 } from "../../lib/impact";
 import {
   ENTITY_DIMENSIONS,
-  MAX_CUSTOM_DAYS,
   bucketAlignedStart,
   buildTrends,
   excludeHealthCheck,
@@ -41,7 +31,6 @@ import {
   parseTrendRange,
   pctChange,
   presetParams,
-  rangeParams,
   shiftDate,
   trendFetchStart,
   trendGranularityFor,
@@ -60,8 +49,8 @@ import {
 const params = Astro.url.searchParams;
 const today = todayUtc();
 
-// One range drives the whole page: a preset (last 7/30/90 days, ending today)
-// or a custom from/to. Defaults to the last 30 days, which keeps the first load
+// One range drives the whole page: a preset (last 7/30/90 days, ending today).
+// Defaults to the last 30 days, which keeps the first load
 // light (the platform-wide cost scan grows with the range).
 const range = parseTrendRange(params, today);
 const { startDate, endDate, days } = range;
@@ -116,9 +105,7 @@ const coverageRounded = Math.floor(coveragePct(impact));
 // Spell out the window in plain dates so "30 days" can't be read as a calendar month.
 const periodNoun = `${days} days`;
 const spanText = `${formatChartDate(startDate)} to ${formatChartDate(endDate)}`;
-const rangeSummary = range.preset
-  ? `Summary from the last ${periodNoun} (${spanText}), compared with the ${periodNoun} before.`
-  : `Summary from ${spanText} (${periodNoun}), compared with the ${periodNoun} before.`;
+const rangeSummary = `Summary from the last ${periodNoun} (${spanText}), compared with the ${periodNoun} before.`;
 
 // Links carry the current range and entity, omitting each at its default.
 const withRange = (
@@ -132,10 +119,7 @@ const withRange = (
 };
 const presetHref = (preset: Timeframe) => withRange(presetParams(preset));
 const entityHref = (en: EntityDimension) =>
-  withRange(rangeParams(range), { entity: en });
-
-// Open the custom-dates panel when it's in use or needs correcting.
-const customOpen = range.preset === null || range.error !== undefined;
+  withRange(presetParams(range.preset), { entity: en });
 
 // A tile whose figure didn't load shows "–" with no change chip, rather than a 0
 // that reads as real (collapsed) usage. `usersUnavailable` is the narrower case
@@ -260,21 +244,14 @@ const series = (label: string, data: number[]) => ({
 <GovukLayout title="Gateway trends">
   <h1 class="govuk-heading-l">Gateway trends</h1>
 
-  {(range.error || result.error) && (
+  {result.error && (
     <ErrorSummary>
       <ErrorSummaryTitle>There is a problem</ErrorSummaryTitle>
       <ErrorSummaryBody>
         <ErrorSummaryList>
-          {range.error && (
-            <ErrorSummaryItem href={`#${range.error.field}`}>
-              {range.error.message}
-            </ErrorSummaryItem>
-          )}
-          {result.error && (
-            <ErrorSummaryItem>
-              Usage data couldn't be loaded: {result.error}
-            </ErrorSummaryItem>
-          )}
+          <ErrorSummaryItem>
+            Usage data couldn't be loaded: {result.error}
+          </ErrorSummaryItem>
         </ErrorSummaryList>
       </ErrorSummaryBody>
     </ErrorSummary>
@@ -293,78 +270,15 @@ const series = (label: string, data: number[]) => ({
                 "govuk-!-margin-bottom-0",
                 "app-timeframe__option",
                 {
-                  "app-timeframe__option--selected":
-                    p.value === range.preset && !range.error,
+                  "app-timeframe__option--selected": p.value === range.preset,
                 },
               ]}
-              aria-current={
-                p.value === range.preset && !range.error ? "true" : undefined
-              }
+              aria-current={p.value === range.preset ? "true" : undefined}
             >
               {p.label}
             </a>
           ))}
         </nav>
-
-        <!-- Custom range: a plain GET form, so it works without JS. -->
-        <Details
-          class="govuk-!-margin-bottom-0 app-range__custom"
-          open={customOpen}
-        >
-          <DetailsSummary>Choose dates</DetailsSummary>
-          <DetailsText>
-            <form method="get" novalidate>
-              {entity !== "users" && (
-                <input type="hidden" name="entity" value={entity} />
-              )}
-              <div class="app-range__fields">
-                {[
-                  { name: "from", label: "From", value: range.from },
-                  { name: "to", label: "To", value: range.to },
-                ].map((f) => (
-                  <FormGroup
-                    class:list={[
-                      "govuk-!-margin-bottom-0",
-                      {
-                        "govuk-form-group--error":
-                          range.error?.field === f.name,
-                      },
-                    ]}
-                  >
-                    <Label size="small" for={f.name}>
-                      {f.label}
-                    </Label>
-                    {range.error?.field === f.name && (
-                      <ErrorMessage id={`${f.name}-error`}>
-                        {range.error.message}
-                      </ErrorMessage>
-                    )}
-                    <Input
-                      error={range.error?.field === f.name}
-                      width="10"
-                      id={f.name}
-                      name={f.name}
-                      type="date"
-                      max={today}
-                      value={f.value}
-                      aria-describedby={
-                        range.error?.field === f.name
-                          ? `${f.name}-error`
-                          : undefined
-                      }
-                    />
-                  </FormGroup>
-                ))}
-                <Button secondary type="submit" class="govuk-!-margin-bottom-0">
-                  Apply
-                </Button>
-              </div>
-              <Hint class="govuk-!-margin-top-2 govuk-!-margin-bottom-0">
-                Up to {MAX_CUSTOM_DAYS} days.
-              </Hint>
-            </form>
-          </DetailsText>
-        </Details>
       </div>
     </div>
 
@@ -539,17 +453,6 @@ const series = (label: string, data: number[]) => ({
     flex-direction: column;
     align-items: flex-end;
     gap: 10px;
-  }
-
-  .app-range__custom {
-    text-align: left;
-  }
-
-  .app-range__fields {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 15px;
   }
 
   .app-range-summary {

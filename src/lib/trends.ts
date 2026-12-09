@@ -70,70 +70,35 @@ export function pctChange(current: number, previous: number | undefined): number
 	return previous && previous > 0 ? ((current - previous) / previous) * 100 : null;
 }
 
-/** The longest custom range allowed: the platform-wide cost scan (and its previous-window comparison) grows with the range. */
-export const MAX_CUSTOM_DAYS = 365;
-
 export interface TrendRange {
 	/** YYYY-MM-DD, inclusive. */
 	startDate: string;
 	endDate: string;
 	days: number;
-	/** The preset in use, or null for a custom range. */
-	preset: Timeframe | null;
-	/** The raw ?from / ?to values, to refill the date inputs. */
-	from: string;
-	to: string;
-	/** Set when a custom range was rejected; the range then falls back to the default preset. */
-	error?: { field: "from" | "to"; message: string };
-}
-
-function isIsoDate(value: string): boolean {
-	// The round trip rejects overflowed dates like 30 Feb; the NaN check stops an out-of-range month throwing.
-	return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && shiftDate(value, 0) === value;
+	preset: Timeframe;
 }
 
 function daysBetween(startDate: string, endDate: string): number {
 	return Math.round((Date.parse(`${endDate}T00:00:00Z`) - Date.parse(`${startDate}T00:00:00Z`)) / 86_400_000) + 1;
 }
 
-function presetRange(preset: Timeframe, today: string): Pick<TrendRange, "startDate" | "endDate" | "days" | "preset"> {
+function presetRange(preset: Timeframe, today: string): TrendRange {
 	const { startDate, endDate } = getDateRange(preset, new Date(`${today}T00:00:00Z`));
 	return { startDate, endDate, days: daysBetween(startDate, endDate), preset };
 }
 
-function customRangeError(from: string, to: string, today: string): TrendRange["error"] {
-	if (!isIsoDate(from)) return { field: "from", message: "Enter a real start date" };
-	if (!isIsoDate(to)) return { field: "to", message: "Enter a real end date" };
-	if (to > today) return { field: "to", message: "End date must be today or in the past" };
-	if (from > to) return { field: "from", message: "Start date must be the same as or before the end date" };
-	if (daysBetween(from, to) > MAX_CUSTOM_DAYS) return { field: "from", message: `Date range must be ${MAX_CUSTOM_DAYS} days or fewer` };
-	return undefined;
-}
-
 /**
- * The window the page and CSV cover, from `?from`+`?to` (a custom range) or
- * `?timeframe` (a preset). A custom range that fails validation falls back to
- * the default preset and carries the error to show beside the inputs.
+ * The window the page and CSV cover, from `?timeframe`. Only the presets are
+ * offered, since a long custom range made the platform-wide cost scan slow for
+ * everyone; old `?from`/`?to` links fall back to the default.
  */
 export function parseTrendRange(params: URLSearchParams, today: string): TrendRange {
-	const from = params.get("from") ?? "";
-	const to = params.get("to") ?? "";
-	if (from || to) {
-		const error = customRangeError(from, to, today);
-		if (!error) return { startDate: from, endDate: to, days: daysBetween(from, to), preset: null, from, to };
-		return { ...presetRange(DEFAULT_TIMEFRAME, today), from, to, error };
-	}
-	return { ...presetRange(parseTimeframe(params.get("timeframe"), DEFAULT_TIMEFRAME), today), from, to };
+	return presetRange(parseTimeframe(params.get("timeframe"), DEFAULT_TIMEFRAME), today);
 }
 
 /** The query params for a preset, omitting the default to keep URLs clean. */
 export function presetParams(preset: Timeframe): URLSearchParams {
 	return new URLSearchParams(preset === DEFAULT_TIMEFRAME ? {} : { timeframe: preset });
-}
-
-/** The query params that reproduce `range`. */
-export function rangeParams(range: TrendRange): URLSearchParams {
-	return range.preset === null ? new URLSearchParams({ from: range.startDate, to: range.endDate }) : presetParams(range.preset);
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HEALTH_CHECK_KEY_TOKEN, MAX_CUSTOM_DAYS, trendFetchStart, bucketAlignedStart, buildTrends, excludeHealthCheck, listDates, parseTrendRange, pctChange, rangeParams, trendGranularityFor, trendPresetsFetchRange, trendTotals } from './trends';
+import { HEALTH_CHECK_KEY_TOKEN, trendFetchStart, bucketAlignedStart, buildTrends, excludeHealthCheck, listDates, parseTrendRange, pctChange, presetParams, trendGranularityFor, trendPresetsFetchRange, trendTotals } from './trends';
 import type { LitellmCost } from './litellm';
 
 function cost(overrides: Partial<LitellmCost> = {}): LitellmCost {
@@ -125,8 +125,7 @@ describe('trends', () => {
 
 		it('defaults to the last 30 days ending today, inclusive', () => {
 			const r = parse('');
-			expect(r).toMatchObject({ preset: 'last-month', startDate: '2026-09-09', endDate: TODAY, days: 30 });
-			expect(r.error).toBeUndefined();
+			expect(r).toEqual({ preset: 'last-month', startDate: '2026-09-09', endDate: TODAY, days: 30 });
 		});
 
 		it('reads a preset, ignoring unknown values', () => {
@@ -135,40 +134,16 @@ describe('trends', () => {
 			expect(parse('timeframe=bogus').preset).toBe('last-month');
 		});
 
-		it('accepts a valid custom range', () => {
-			expect(parse('from=2026-09-01&to=2026-09-30')).toMatchObject({ preset: null, startDate: '2026-09-01', endDate: '2026-09-30', days: 30 });
-			expect(parse(`from=${TODAY}&to=${TODAY}`).days).toBe(1);
-		});
-
-		it('rejects a bad custom range, falling back to the default and keeping the raw input', () => {
-			const cases: Array<[string, 'from' | 'to']> = [
-				['to=2026-09-30', 'from'],
-				['from=2026-09-01', 'to'],
-				['from=2026-02-30&to=2026-03-01', 'from'],
-				['from=2026-13-01&to=2026-09-01', 'from'],
-				['from=2026-10-01&to=2026-10-09', 'to'],
-				['from=2026-09-30&to=2026-09-01', 'from'],
-			];
-			for (const [qs, field] of cases) {
-				const r = parse(qs);
-				expect(r.error?.field, qs).toBe(field);
-				expect(r.preset, qs).toBe('last-month');
-			}
-			expect(parse('from=2026-09-30&to=2026-09-01')).toMatchObject({ from: '2026-09-30', to: '2026-09-01' });
-		});
-
-		it(`caps a custom range at ${MAX_CUSTOM_DAYS} days`, () => {
-			expect(parse('from=2025-10-09&to=2026-10-08').error).toBeUndefined();
-			expect(parse('from=2025-10-08&to=2026-10-08').error?.field).toBe('from');
+		it('ignores a custom from/to range, so only the presets can be loaded', () => {
+			expect(parse('from=2025-10-09&to=2026-10-08')).toEqual(parse(''));
+			expect(parse('from=2026-09-01&to=2026-09-30&timeframe=last-week')).toMatchObject({ preset: 'last-week', days: 7 });
 		});
 	});
 
-	describe('rangeParams', () => {
-		const TODAY = '2026-10-08';
-		it('omits the default preset, keeps others, and writes custom ranges as from/to', () => {
-			expect(rangeParams(parseTrendRange(new URLSearchParams(''), TODAY)).toString()).toBe('');
-			expect(rangeParams(parseTrendRange(new URLSearchParams('timeframe=last-week'), TODAY)).toString()).toBe('timeframe=last-week');
-			expect(rangeParams(parseTrendRange(new URLSearchParams('from=2026-09-01&to=2026-09-30'), TODAY)).toString()).toBe('from=2026-09-01&to=2026-09-30');
+	describe('presetParams', () => {
+		it('omits the default preset and keeps others', () => {
+			expect(presetParams('last-month').toString()).toBe('');
+			expect(presetParams('last-week').toString()).toBe('timeframe=last-week');
 		});
 	});
 
