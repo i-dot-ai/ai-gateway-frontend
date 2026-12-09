@@ -10,7 +10,7 @@ import BreakdownTable from "./BreakdownTable.astro";
 import type { LitellmCost, LitellmProviderCost } from "../lib/litellm";
 import { keyName } from "../lib/litellmKeys";
 import { getDateRange, timeframeLabel, type Timeframe } from "../lib/costs";
-import { spendBand, type SpendPercentiles } from "../lib/spendBand";
+import { formatWholeDollars, type SpendRange } from "../lib/spendRange";
 import {
   coveragePct,
   estimateRow,
@@ -54,8 +54,8 @@ export interface Props {
   impactIndex?: ImpactIndex;
   /** Whether this is the viewer's own usage: "You spent..." and key names. Defaults to a by-model breakdown. */
   own?: boolean;
-  /** Pass to show which spend band the viewer is in, on their own usage only. */
-  spendPercentiles?: SpendPercentiles;
+  /** Pass to show the typical per-user spend range, on the viewer's own usage only. */
+  spendRange?: SpendRange;
 }
 
 const {
@@ -65,7 +65,7 @@ const {
   breakdown,
   impactIndex,
   own,
-  spendPercentiles,
+  spendRange,
 } = Astro.props;
 const timeframeCaption = ` in the ${timeframeLabel(timeframe).toLowerCase()}`;
 
@@ -171,10 +171,6 @@ const byType: TableSpec = {
         ]
       : [],
 };
-const band =
-  personal && spendPercentiles
-    ? spendBand(usage.spend, days.length, spendPercentiles)
-    : undefined;
 const usageBlocks = [
   {
     id: "spend",
@@ -182,7 +178,10 @@ const usageBlocks = [
     headline: personal
       ? `You spent ${formatSpend(usage.spend)}${timeframeCaption}`
       : `${formatSpend(usage.spend)} spent${timeframeCaption}`,
-    subhead: band && `You're in the ${band} of users by spend.`,
+    subhead:
+      personal && spendRange
+        ? `Most users spent between ${formatWholeDollars(spendRange.p25)} and ${formatWholeDollars(spendRange.p75)}${timeframeCaption}.`
+        : undefined,
     caption: `Spend per ${granularity} by ${breakdown}`,
     yLabel: "Spend ($)",
     valueFormat: "spend" as const,
