@@ -1,0 +1,70 @@
+---
+/**
+ * A filter as a segmented control: a row of joined boxes where the current
+ * option is filled. Selecting one navigates with no JavaScript.
+ */
+export interface Props {
+  /** Names the row for screen readers, e.g. "Time period". */
+  label: string;
+  options: ReadonlyArray<{ value: string; label: string }>;
+  current: string;
+  href: (value: string) => string;
+}
+
+const { label, options, current, href } = Astro.props;
+---
+
+<nav class="app-timeframe" aria-label={label}>
+  {options.map((o) => (
+    <a
+      href={href(o.value)}
+      class:list={[
+        "govuk-body-s",
+        "govuk-!-margin-bottom-0",
+        "app-timeframe__option",
+        { "app-timeframe__option--selected": o.value === current },
+      ]}
+      aria-current={o.value === current ? "true" : undefined}
+    >
+      {o.label}
+    </a>
+  ))}
+</nav>
+
+<style>
+  .app-timeframe {
+    display: inline-flex;
+    flex-wrap: wrap;
+    border: 1px solid var(--govuk-border-colour);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .app-timeframe__option {
+    padding: 8px 16px;
+    color: var(--govuk-link-colour);
+    text-decoration: none;
+    border-left: 1px solid var(--govuk-border-colour);
+  }
+
+  .app-timeframe__option:first-child {
+    border-left: 0;
+  }
+
+  .app-timeframe__option:hover:not(.app-timeframe__option--selected) {
+    background-color: var(--govuk-surface-background-colour);
+    color: var(--govuk-link-hover-colour);
+  }
+
+  .app-timeframe__option:focus-visible {
+    outline: 3px solid var(--govuk-focus-colour);
+    outline-offset: 0;
+    box-shadow: none;
+  }
+
+  .app-timeframe__option--selected {
+    background-color: var(--govuk-brand-colour);
+    color: #ffffff;
+    font-weight: 700;
+  }
+</style>
