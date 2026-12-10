@@ -1,5 +1,6 @@
 ---
 import GovukLayout from "../../layouts/GovukLayout.astro";
+import TimeframeBoxes from "../../components/TimeframeBoxes.astro";
 import {
   ErrorMessage,
   Table,
@@ -14,12 +15,37 @@ import {
   budgetUsedPct,
   getTeamBudgets,
   rankByBudgetUsed,
+  spendByTeam,
   usedTagColour,
 } from "../../lib/teams";
+import { getCosts } from "../../lib/litellm";
+import {
+  DEFAULT_TIMEFRAME,
+  TIMEFRAMES,
+  getDateRange,
+  parseTimeframe,
+  timeframeLabel,
+} from "../../lib/costs";
 import { formatOptionalDate } from "../../lib/format";
 import { formatShare, formatSpend } from "../../lib/usage";
 
-const { teams, error } = await getTeamBudgets();
+const timeframe = parseTimeframe(
+  Astro.url.searchParams.get("timeframe"),
+  DEFAULT_TIMEFRAME,
+);
+const { startDate, endDate } = getDateRange(timeframe);
+const rangeLabel = timeframeLabel(timeframe).toLowerCase();
+const timeframeHref = (value: string) =>
+  value === DEFAULT_TIMEFRAME ? "/teams" : `?timeframe=${value}`;
+
+// The budget columns follow each team's budget period; only the range column
+// follows the chosen timeframe. The platform-wide costs are kept warm in the
+// background, so this rarely waits on a cold scan.
+const [{ teams, error }, usage] = await Promise.all([
+  getTeamBudgets(),
+  getCosts(startDate, endDate),
+]);
+const rangeSpend = usage.error ? null : spendByTeam(usage.costs);
 const rows = rankByBudgetUsed(teams).map((t) => {
   const pct = budgetUsedPct(t.budget);
   return {
@@ -29,6 +55,7 @@ const rows = rankByBudgetUsed(teams).map((t) => {
       pct === null ? null : formatShare(t.budget.spend, t.budget.maxBudget!),
     tag: pct === null ? null : usedTagColour(pct),
     resets: formatOptionalDate(t.budget.resetAt),
+    rangeSpend: rangeSpend ? (rangeSpend.get(t.id) ?? 0) : null,
   };
 });
 ---
@@ -40,6 +67,21 @@ const rows = rankByBudgetUsed(teams).map((t) => {
     calendar month. Most teams are products. Teams closest to their budget are
     listed first.
   </p>
+
+  <div class="govuk-!-margin-bottom-4">
+    <TimeframeBoxes
+      label="Time period"
+      options={TIMEFRAMES}
+      current={timeframe}
+      href={timeframeHref}
+    />
+  </div>
+
+  {!error && usage.error && (
+    <p class="govuk-body">
+      Spend for the {rangeLabel} can't be shown right now: {usage.error}
+    </p>
+  )}
 
   {error ? (
     <ErrorMessage class="govuk-body" visuallyHiddenText="">
@@ -53,7 +95,8 @@ const rows = rankByBudgetUsed(teams).map((t) => {
         <TableHead>
           <TableRow>
             <TableHeader>Team</TableHeader>
-            <TableHeader numeric>Spent</TableHeader>
+            <TableHeader numeric>Spent, {rangeLabel}</TableHeader>
+            <TableHeader numeric>Spent this month</TableHeader>
             <TableHeader numeric>Budget</TableHeader>
             <TableHeader>Used</TableHeader>
             <TableHeader>Resets</TableHeader>
@@ -70,6 +113,9 @@ const rows = rankByBudgetUsed(teams).map((t) => {
                   {t.name}
                 </a>
               </TableHeader>
+              <TableCell numeric>
+                {t.rangeSpend === null ? "–" : formatSpend(t.rangeSpend)}
+              </TableCell>
               <TableCell numeric>{formatSpend(t.budget.spend)}</TableCell>
               <TableCell numeric>
                 {t.pct === null ? "None" : formatSpend(t.budget.maxBudget!)}
