@@ -19,7 +19,8 @@ import {
   TableHeader,
   TableCell,
 } from "@i-dot-ai-npm/component-library-solid";
-import { getAllModels, getCosts } from "../lib/litellm";
+import { getAllModels, getCosts, getSpendRange } from "../lib/litellm";
+import type { SpendRange } from "../lib/spendRange";
 import { buildImpactIndex, type ImpactIndex } from "../lib/impact";
 import {
   getUserId,
@@ -80,6 +81,7 @@ if (userEmail) {
 let usageResult: Awaited<ReturnType<typeof getCosts>> | undefined;
 // Keys the Impact tab's estimates; left unset (tab hidden) if models fail to load.
 let impactIndex: ImpactIndex | undefined;
+let spendRange: SpendRange | undefined;
 
 // The keys Activity sparkline is a fixed "recent use" indicator - always the
 // last 30 days, independent of the usage timeframe below - so it reads the same
@@ -98,7 +100,7 @@ if (keys.length > 0) {
   // The usage window already spans the activity window for 30 days or more, so
   // only the 7-day window needs a second fetch to reach back a full 30 days.
   const activityNeedsFetch = days.length < activityDays.length;
-  const [usageFetch, activityResult, modelList] = await Promise.all([
+  const [usageFetch, activityResult, modelList, range] = await Promise.all([
     // Scoped to this user's keys - the home view only totals their own usage,
     // so there's no need to pull (and filter down from) the whole platform.
     getCosts(startDate, endDate, userId),
@@ -106,7 +108,9 @@ if (keys.length > 0) {
       ? getCosts(activityStart, endDate, userId)
       : Promise.resolve(null),
     getAllModels(),
+    getSpendRange(startDate, endDate),
   ]);
+  spendRange = range;
   if (modelList.error === undefined) {
     impactIndex = buildImpactIndex(modelList.models);
   }
@@ -367,6 +371,7 @@ function teamLabel(alias: string): string {
               timeframe={timeframe}
               breakdown="model"
               impactIndex={impactIndex}
+              spendRange={spendRange}
             />
           )}
         </>

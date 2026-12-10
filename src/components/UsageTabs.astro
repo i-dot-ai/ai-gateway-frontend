@@ -10,6 +10,7 @@ import BreakdownTable from "./BreakdownTable.astro";
 import type { LitellmCost, LitellmProviderCost } from "../lib/litellm";
 import { keyName } from "../lib/litellmKeys";
 import { getDateRange, timeframeLabel, type Timeframe } from "../lib/costs";
+import { formatWholeDollars, type SpendRange } from "../lib/spendRange";
 import {
   coveragePct,
   estimateRow,
@@ -53,10 +54,19 @@ export interface Props {
   impactIndex?: ImpactIndex;
   /** Whether this is the viewer's own usage: "You spent..." and key names. Defaults to a by-model breakdown. */
   own?: boolean;
+  /** Pass to show the typical per-user spend range, on the viewer's own usage only. */
+  spendRange?: SpendRange;
 }
 
-const { costs, providerCosts, timeframe, breakdown, impactIndex, own } =
-  Astro.props;
+const {
+  costs,
+  providerCosts,
+  timeframe,
+  breakdown,
+  impactIndex,
+  own,
+  spendRange,
+} = Astro.props;
 const timeframeCaption = ` in the ${timeframeLabel(timeframe).toLowerCase()}`;
 
 const { startDate, endDate } = getDateRange(timeframe);
@@ -168,6 +178,10 @@ const usageBlocks = [
     headline: personal
       ? `You spent ${formatSpend(usage.spend)}${timeframeCaption}`
       : `${formatSpend(usage.spend)} spent${timeframeCaption}`,
+    subhead:
+      personal && spendRange
+        ? `Most users spent between ${formatWholeDollars(spendRange.p25)} and ${formatWholeDollars(spendRange.p75)}${timeframeCaption}.`
+        : undefined,
     caption: `Spend per ${granularity} by ${breakdown}`,
     yLabel: "Spend ($)",
     valueFormat: "spend" as const,
@@ -444,9 +458,19 @@ const impactView = impactTotals && {
       ]}
       id={`usage-${m.id}`}
     >
-      <h3 class="govuk-body-l govuk-!-font-weight-regular govuk-!-margin-bottom-3">
+      <h3
+        class:list={[
+          "govuk-body-l govuk-!-font-weight-regular",
+          m.subhead ? "govuk-!-margin-bottom-1" : "govuk-!-margin-bottom-3",
+        ]}
+      >
         {m.headline}
       </h3>
+      {m.subhead && (
+        <p class="govuk-body-s app-muted govuk-!-margin-bottom-3">
+          {m.subhead}
+        </p>
+      )}
       <UsageChart
         id={`chart-${m.id}`}
         labels={chartLabels}

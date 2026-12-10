@@ -7,6 +7,7 @@
  */
 import { logger } from './logging';
 import { PASS_THROUGH_MODELS } from './passThroughModels';
+import { spendRange, type SpendRange } from './spendRange';
 import { shiftDate, todayUtc } from './usage';
 
 export { logger };
@@ -803,6 +804,34 @@ async function getScopedCosts(startDate: string, endDate: string, scope: CostSco
 	// Flag a failed key-owner join (not via `error`, since the costs are sound)
 	// so the page shows the users count as unavailable rather than a bogus 0.
 	return { costs, providerCosts, usersUnavailable: keyUsersResult.error !== undefined };
+}
+
+// The range only needs to be roughly right, so a day-old figure is fine.
+const SPEND_RANGE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+// A cold platform-wide scan is slow; the page shouldn't wait on it. The scan
+// carries on in the background and fills the cache for later views.
+const SPEND_RANGE_DEADLINE_MS = 3000;
+
+const fetchSpendRangeCached = cachedKeyedFetcher(
+	SPEND_RANGE_CACHE_TTL_MS,
+	async (key: string): Promise<{ range?: SpendRange; error?: string }> => {
+		const [startDate, endDate] = key.split("|");
+		const result = await getCosts(startDate, endDate);
+		if (result.error !== undefined) return { error: result.error };
+		// Without the key-owner join there are no users to rank, so don't cache that.
+		if (result.usersUnavailable) return { error: "Key owners unavailable" };
+		return { range: spendRange(result.costs) };
+	},
+);
+
+/** The typical per-user spend range over a date range, or undefined if unavailable or not ready in time. */
+export async function getSpendRange(startDate: string, endDate: string): Promise<SpendRange | undefined> {
+	const result = await withDeadline<{ range?: SpendRange; error?: string }>(
+		fetchSpendRangeCached(`${startDate}|${endDate}`),
+		SPEND_RANGE_DEADLINE_MS,
+		() => ({ error: "timeout" }),
+	);
+	return result.range;
 }
 
 /**
