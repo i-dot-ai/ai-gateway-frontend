@@ -1,5 +1,6 @@
 ---
 import GovukLayout from "../../layouts/GovukLayout.astro";
+import TimeframeBoxes from "../../components/TimeframeBoxes.astro";
 import {
   ErrorMessage,
   Table,
@@ -67,22 +68,14 @@ const rows = rankByBudgetUsed(teams).map((t) => {
     listed first.
   </p>
 
-  <nav class="app-timeframe govuk-!-margin-bottom-4" aria-label="Time period">
-    {TIMEFRAMES.map((p) => (
-      <a
-        href={`?timeframe=${p.value}`}
-        class:list={[
-          "govuk-body-s",
-          "govuk-!-margin-bottom-0",
-          "app-timeframe__option",
-          { "app-timeframe__option--selected": p.value === timeframe },
-        ]}
-        aria-current={p.value === timeframe ? "true" : undefined}
-      >
-        {p.label}
-      </a>
-    ))}
-  </nav>
+  <div class="govuk-!-margin-bottom-4">
+    <TimeframeBoxes
+      label="Time period"
+      options={TIMEFRAMES}
+      current={timeframe}
+      href={(value) => `?timeframe=${value}`}
+    />
+  </div>
 
   {error ? (
     <ErrorMessage class="govuk-body" visuallyHiddenText="">
