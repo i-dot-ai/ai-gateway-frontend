@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserBudget } from './litellmKeys';
-import { budgetPeriodStart, budgetUsedPct, isAppKey, listedTeams, matchesKeyKind, rankByBudgetUsed, spendByTeam, splitTeamKeys, usedTagColour, type TeamBudget } from './teams';
+import { budgetPeriodStart, budgetUsedPct, isAppKey, listedTeams, matchesKeyKind, rankByBudgetUsed, splitTeamKeys, usedTagColour, type TeamBudget } from './teams';
 
 function budget(spend: number, maxBudget: number | null): UserBudget {
 	return { spend, maxBudget, resetAt: null, tpmLimit: null, rpmLimit: null };
@@ -9,22 +9,6 @@ function budget(spend: number, maxBudget: number | null): UserBudget {
 function team(name: string, spend: number, maxBudget: number | null): TeamBudget {
 	return { id: `t-${name}`, name, budget: budget(spend, maxBudget), periodStart: null };
 }
-
-describe('spendByTeam', () => {
-	it('sums spend per team', () => {
-		const totals = spendByTeam([
-			{ team_id: 'a', spend: 1.5 },
-			{ team_id: 'b', spend: 2 },
-			{ team_id: 'a', spend: 0.5 },
-		]);
-		expect(totals.get('a')).toBe(2);
-		expect(totals.get('b')).toBe(2);
-	});
-
-	it('skips keys with no team', () => {
-		expect([...spendByTeam([{ team_id: '', spend: 3 }]).keys()]).toEqual([]);
-	});
-});
 
 describe('budgetUsedPct', () => {
 	it('is spend as a share of the cap', () => {

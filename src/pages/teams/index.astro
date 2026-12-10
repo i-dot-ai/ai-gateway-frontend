@@ -1,6 +1,5 @@
 ---
 import GovukLayout from "../../layouts/GovukLayout.astro";
-import TimeframeBoxes from "../../components/TimeframeBoxes.astro";
 import {
   ErrorMessage,
   Table,
@@ -15,7 +14,6 @@ import {
   budgetUsedPct,
   getTeamBudgets,
   rankByBudgetUsed,
-  spendByTeam,
   usedTagColour,
 } from "../../lib/teams";
 import { getCosts } from "../../lib/litellm";
@@ -35,8 +33,6 @@ const timeframe = parseTimeframe(
 );
 const { startDate, endDate } = getDateRange(timeframe);
 const rangeLabel = timeframeLabel(timeframe).toLowerCase();
-const timeframeHref = (value: string) =>
-  value === DEFAULT_TIMEFRAME ? "/teams" : `?timeframe=${value}`;
 
 // The budget columns follow each team's budget period; only the range column
 // follows the chosen timeframe. The platform-wide costs are kept warm in the
@@ -45,7 +41,10 @@ const [{ teams, error }, usage] = await Promise.all([
   getTeamBudgets(),
   getCosts(startDate, endDate),
 ]);
-const rangeSpend = usage.error ? null : spendByTeam(usage.costs);
+const rangeSpend = new Map<string, number>();
+for (const c of usage.costs) {
+  rangeSpend.set(c.team_id, (rangeSpend.get(c.team_id) ?? 0) + c.spend);
+}
 const rows = rankByBudgetUsed(teams).map((t) => {
   const pct = budgetUsedPct(t.budget);
   return {
@@ -55,7 +54,7 @@ const rows = rankByBudgetUsed(teams).map((t) => {
       pct === null ? null : formatShare(t.budget.spend, t.budget.maxBudget!),
     tag: pct === null ? null : usedTagColour(pct),
     resets: formatOptionalDate(t.budget.resetAt),
-    rangeSpend: rangeSpend ? (rangeSpend.get(t.id) ?? 0) : null,
+    rangeSpend: usage.error ? null : (rangeSpend.get(t.id) ?? 0),
   };
 });
 ---
@@ -68,20 +67,22 @@ const rows = rankByBudgetUsed(teams).map((t) => {
     listed first.
   </p>
 
-  <div class="govuk-!-margin-bottom-4">
-    <TimeframeBoxes
-      label="Time period"
-      options={TIMEFRAMES}
-      current={timeframe}
-      href={timeframeHref}
-    />
-  </div>
-
-  {!error && usage.error && (
-    <p class="govuk-body">
-      Spend for the {rangeLabel} can't be shown right now: {usage.error}
-    </p>
-  )}
+  <nav class="app-timeframe govuk-!-margin-bottom-4" aria-label="Time period">
+    {TIMEFRAMES.map((p) => (
+      <a
+        href={`?timeframe=${p.value}`}
+        class:list={[
+          "govuk-body-s",
+          "govuk-!-margin-bottom-0",
+          "app-timeframe__option",
+          { "app-timeframe__option--selected": p.value === timeframe },
+        ]}
+        aria-current={p.value === timeframe ? "true" : undefined}
+      >
+        {p.label}
+      </a>
+    ))}
+  </nav>
 
   {error ? (
     <ErrorMessage class="govuk-body" visuallyHiddenText="">

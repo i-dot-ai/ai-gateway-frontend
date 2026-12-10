@@ -1,6 +1,5 @@
 ---
 import StatTile from "../../components/StatTile.astro";
-import TimeframeBoxes from "../../components/TimeframeBoxes.astro";
 import TrendsChart from "../../components/TrendsChart.astro";
 import GovukLayout from "../../layouts/GovukLayout.astro";
 import {
@@ -262,12 +261,24 @@ const series = (label: string, data: number[]) => ({
     <div class="app-section-head">
       <h2 class="govuk-heading-m govuk-!-margin-bottom-0">Gateway overview</h2>
       <div class="app-range">
-        <TimeframeBoxes
-          label="Time period"
-          options={TIMEFRAMES}
-          current={range.preset}
-          href={(v) => presetHref(v as Timeframe)}
-        />
+        <nav class="app-timeframe" aria-label="Time period">
+          {TIMEFRAMES.map((p) => (
+            <a
+              href={presetHref(p.value)}
+              class:list={[
+                "govuk-body-s",
+                "govuk-!-margin-bottom-0",
+                "app-timeframe__option",
+                {
+                  "app-timeframe__option--selected": p.value === range.preset,
+                },
+              ]}
+              aria-current={p.value === range.preset ? "true" : undefined}
+            >
+              {p.label}
+            </a>
+          ))}
+        </nav>
       </div>
     </div>
 
@@ -290,12 +301,22 @@ const series = (label: string, data: number[]) => ({
       <h2 class="govuk-heading-m govuk-!-margin-bottom-0">
         Users and keys on the Gateway
       </h2>
-      <TimeframeBoxes
-        label="Count active"
-        options={ENTITY_DIMENSIONS}
-        current={entity}
-        href={(v) => entityHref(v as EntityDimension)}
-      />
+      <nav class="app-timeframe" aria-label="Count active">
+        {ENTITY_DIMENSIONS.map((d) => (
+          <a
+            href={entityHref(d.value)}
+            class:list={[
+              "govuk-body-s",
+              "govuk-!-margin-bottom-0",
+              "app-timeframe__option",
+              { "app-timeframe__option--selected": d.value === entity },
+            ]}
+            aria-current={d.value === entity ? "true" : undefined}
+          >
+            {d.label}
+          </a>
+        ))}
+      </nav>
     </div>
     {entity === "users" && usersUnavailable && !dataUnavailable && (
       <p class="govuk-body">

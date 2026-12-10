@@ -78,15 +78,6 @@ export function rankByBudgetUsed(teams: ReadonlyArray<TeamBudget>): TeamBudget[]
 	);
 }
 
-/** Total spend per team_id. Rows for keys with no team are skipped. */
-export function spendByTeam(costs: ReadonlyArray<{ team_id: string; spend: number }>): Map<string, number> {
-	const totals = new Map<string, number>();
-	for (const c of costs) {
-		if (c.team_id) totals.set(c.team_id, (totals.get(c.team_id) ?? 0) + c.spend);
-	}
-	return totals;
-}
-
 /** App keys look like `{team}/app/{env}`; people's team keys carry an email there instead. */
 export function isAppKey(alias: string | null | undefined): boolean {
 	return (alias ?? '').split('/')[1] === 'app';
