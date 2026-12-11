@@ -1,5 +1,6 @@
 ---
 import ToolingLayout from "../../layouts/ToolingLayout.astro";
+import CopyableCode from "../../components/CopyableCode.astro";
 import { InsetText } from "@i-dot-ai-npm/component-library-solid";
 ---
 
@@ -16,131 +17,108 @@ import { InsetText } from "@i-dot-ai-npm/component-library-solid";
   </p>
 
   <p class="govuk-body">
-    For example, instead of typing a long prompt every time you want to
-    summarise meeting notes, you can save the instructions as a skill and just
-    type "summarise these minutes".
+    This saves you time and money, as well as giving confidence you are
+    approaching an unfamiliar task in the right way.
   </p>
 
   <p class="govuk-body">
-    Write a skill when you have a way of working, piece of knowledge, or review
-    that an assistant should reuse.
+    To use a skill, instead of typing a long prompt every time you want to
+    summarise meeting notes, you can save the instructions as a skill and just
+    type "do a content review on this blog post" or "what component can I use to
+    ask a user's date of birth?"
   </p>
 
   <InsetText>
-    The quickest way to write a skill is the{" "}
+    To use skills others have shared you need to{" "}
     <a
-      href="https://github.com/i-dot-ai/skills-and-projects/blob/main/skills/write-a-skill/SKILL.md"
+      href="https://llm-gateway-console.i.ai.gov.uk/tooling/add-and-use-the-iai-mcp-server"
       class="govuk-link"
     >
-      write-a-skill skill
-    </a>
-    . You can also use{" "}
-    <a
-      href="https://github.com/i-dot-ai/skills-and-projects/blob/main/SKILL.template.md"
-      class="govuk-link"
-    >
-      this skill template
+      get access to the i.AI MCP server
     </a>
     .
   </InsetText>
 
-  <p class="govuk-body">
-    You can add skills to repos in the I.AI Github repos, where they will be
-    available for everyone, for example:
-  </p>
-
-  <ul class="govuk-list govuk-list--bullet">
-    <li>
-      <a
-        href="https://github.com/i-dot-ai/platform-ai-skills"
-        class="govuk-link"
-      >
-        i-dot-ai/platform-ai-skills
-      </a>
-    </li>
-    <li>
-      <a
-        href="https://github.com/i-dot-ai/skills-and-projects"
-        class="govuk-link"
-      >
-        i-dot-ai/skills-and-projects
-      </a>
-    </li>
-    <li>
-      <a href="https://github.com/i-dot-ai/config" class="govuk-link">
-        i-dot-ai/config
-      </a>
-    </li>
-  </ul>
-
-  <p class="govuk-body">
-    You can also{" "}
-    <a href="/tooling/add-and-use-skills" class="govuk-link">
-      add skills for your own computer
-    </a>{" "}
-    in OpenCode.
-  </p>
-
-  <h2 class="govuk-heading-l" id="format-your-skill">
-    Format your skill the right way
+  <h2 class="govuk-heading-l" id="write-a-new-skill">
+    Write a new skill
   </h2>
 
   <p class="govuk-body">
-    You need to format your skill so it can be read correctly by AI. This
-    approach follows the{" "}
+    The quickest way to write your skill (and optionally share it with others on
+    the Gateway) is the{" "}
+    <a
+      href="https://github.com/i-dot-ai/non-dev-skills-and-plugins/blob/main/skills/write-a-skill/SKILL.md"
+      class="govuk-link"
+    >
+      write-a-skill skill
+    </a>
+    .
+  </p>
+
+  <p class="govuk-body">
+    You can also use this skill template to write it manually:
+  </p>
+
+  <CopyableCode
+    code={`---
+name: 
+description: 
+version: 
+last_reviewed: 
+review_period: 
+---
+
+## How to [do the task]`}
+  />
+
+  <p class="govuk-body">
+    This template follows the{" "}
     <a href="https://agentskills.io/specification" class="govuk-link">
       open format specification
     </a>
     , so the same skills work across different assistants (Claude, OpenCode and
-    Cursor). The structure (frontmatter) should be:
+    Cursor).
+  </p>
+
+  <h3 class="govuk-heading-m" id="format-your-skill">
+    Write the header (frontmatter)
+  </h3>
+
+  <p class="govuk-body">
+    You need to write your skill so it can be read correctly by AI. The
+    structure (frontmatter) should be:
   </p>
 
   <ul class="govuk-list govuk-list--bullet">
     <li>
-      <code class="app-code app-code--variable">description</code>: say what the
-      skill does and when to use it, in words the user may use to search for it,
-      for example 'review pasted content against the GOV.UK style guide'
+      <code class="app-code app-code--variable">name</code>: lowercase letters
+      separated by hyphens
     </li>
     <li>
-      <code class="app-code app-code--variable">name</code>: in lowercase, with
-      hyphens connecting words
+      <code class="app-code app-code--variable">description</code>: what the
+      skill does and when to use it or not use it, in language the user would
+      use (as long it needs to be)
     </li>
     <li>
-      <code class="app-code app-code--variable">version</code>: a two-part{" "}
-      <code class="app-code app-code--variable">MAJOR.MINOR</code> number, for
-      example, 1.0
+      <code class="app-code app-code--variable">version</code>: a two-part
+      'major.minor' number, for example, 1.0
     </li>
     <li>
-      <code class="app-code app-code--variable">last_reviewed</code>: the date
-      an owner last checked the skill, as{" "}
-      <code class="app-code app-code--variable">YYYY-MM-DD</code>
+      <code class="app-code app-code--variable">last_reviewed</code>: current
+      date for a new skill, quoted, as{" "}
+      <code class="app-code app-code--variable">"YYYY-MM-DD"</code> (or date
+      last updated)
     </li>
     <li>
       <code class="app-code app-code--variable">review_period</code>: how often
-      to review the skill, as a whole number of months (defaults to 3)
-    </li>
-    <li>
-      <code class="app-code app-code--variable">body</code>: the description of
-      what the skill does
+      to review the skill, in months
     </li>
   </ul>
-
-  <h3 class="govuk-heading-m">Write the description first</h3>
 
   <p class="govuk-body">
     The AI reads the description of every skill to decide which one fits a
-    request, so you need to make it clear and distinctive. The description says
-    specifically when to use the skill, for example:
+    request, so you need to make it clear and distinctive.
   </p>
-
-  <ul class="govuk-list govuk-list--bullet">
-    <li>what the skill does, in the user's words</li>
-    <li>what situation should 'trigger' the skill</li>
-    <li>
-      if there is a similar situation which should not trigger the skill (for
-      example, 'do not use if...')
-    </li>
-  </ul>
 
   <p class="govuk-body">
     <strong>Bad example</strong>: Helps you work with the i.AI Design Kit.
@@ -155,19 +133,22 @@ import { InsetText } from "@i-dot-ai-npm/component-library-solid";
     kit guidance so the answer is current.
   </p>
 
-  <h3 class="govuk-heading-m">Keep the body short and specific</h3>
+  <h3 class="govuk-heading-m">Write what the skill does</h3>
 
   <p class="govuk-body">
-    The body is the guidance the AI follows once the skill loads. Keep it short,
-    because the AI reads all of it every time the skill is used.
+    The main part (body) of the skill describes what the skill does. The AI uses
+    this guidance when the skill loads. You should:
   </p>
 
   <ul class="govuk-list govuk-list--bullet">
     <li>
-      lead with what the AI gets wrong by default. A concrete fact ("X is
-      actually Y") helps more than general advice
+      add the heading{" "}
+      <code class="app-code app-code--variable">## How to [task]</code>, for
+      example{" "}
+      <code class="app-code">
+        ## How to review content against GOV.UK style
+      </code>
     </li>
-    <li>put the most important instructions first</li>
     <li>give one clear way to do something, not a list of options</li>
     <li>give instructions for edge cases and when they apply</li>
     <li>
@@ -178,19 +159,37 @@ import { InsetText } from "@i-dot-ai-npm/component-library-solid";
       be specific enough for the AI to check (for example, 'keep it under 500
       lines', not 'keep it short')
     </li>
+    <li>
+      use subheadings, numbered steps and bullets to make the instructions clear
+    </li>
   </ul>
 
   <p class="govuk-body">
-    If the body gets long, use a 'references' folder for important documents,
-    such as a template. Refer to this in the body of the skill, for example,{" "}
+    Keep it as short as possible, so the AI doesn't have to use a lot of tokens
+    each message. You can add subfolders with information, then refer to these
+    in your skill, for example, 'use{" "}
     <code class="app-code">
-      skills/&lt;your-skill-name&gt;/SKILL.md/references/presentation.ppx
+      skills/your-skill-name/assets/presentation.pptx
     </code>
-    . Make this folder in the same one you have your skill in.
+    '.
   </p>
 
-  <h2 class="govuk-heading-l" id="check-it-works">
-    Check it works
+  <p class="govuk-body">When you use your subfolders, put:</p>
+
+  <ul class="govuk-list govuk-list--bullet">
+    <li>
+      long detail in <code class="app-code">/references</code>
+    </li>
+    <li>
+      helper code in <code class="app-code">/scripts</code>
+    </li>
+    <li>
+      output templates in <code class="app-code">/assets</code>
+    </li>
+  </ul>
+
+  <h2 class="govuk-heading-l" id="test-your-skill">
+    Test your skill
   </h2>
 
   <p class="govuk-body">
@@ -200,7 +199,49 @@ import { InsetText } from "@i-dot-ai-npm/component-library-solid";
   </p>
 
   <p class="govuk-body">
-    Once your skill is published, try using it like a normal user would, to see
+    Once your skill is published, try using it for a realistic situation, to see
     if it triggers when you expect it to.
   </p>
+
+  <h2 class="govuk-heading-l" id="share-your-skill">
+    Share your skill
+  </h2>
+
+  <p class="govuk-body">
+    If you think your skill can help others, share it so everybody can access
+    it. There are several existing repositories you can use:
+  </p>
+
+  <ul class="govuk-list govuk-list--bullet">
+    <li>
+      for <strong>non-coding skills</strong>, such as those used in operations,
+      delivery, content design and user research, use the{" "}
+      <a
+        href="https://github.com/i-dot-ai/non-dev-skills-and-plugins"
+        class="govuk-link"
+      >
+        non-dev-skills-and-plugins repo
+      </a>
+    </li>
+    <li>
+      for <strong>platform operations</strong> (for example, infra, auth,
+      deployment, models, observability), use the{" "}
+      <a
+        href="https://github.com/i-dot-ai/platform-ai-skills"
+        class="govuk-link"
+      >
+        platform-ai-skills repo
+      </a>
+    </li>
+    <li>
+      for <strong>developer coding and setup</strong> (for example, editor
+      config, workflows, refactoring, local environment), use the{" "}
+      <a href="https://github.com/i-dot-ai/config" class="govuk-link">
+        config repo
+      </a>
+    </li>
+    <li>
+      if it is only useful to one project, put it in that project's own repo
+    </li>
+  </ul>
 </ToolingLayout>
